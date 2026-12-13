@@ -12,7 +12,9 @@ let rowsIncome = [];
 let rowsExpense = [];
 let settings = {
   mode: "auto",
-  percentages: [30, 25, 25, 20]
+  percentages: [30, 25, 25, 20],
+  emergencyFundCurrent: 0,
+  emergencyFundMonths: 6
 };
 let editing = null;
 let authSubscription = null;
@@ -420,6 +422,7 @@ function normalizeExpense(row) {
     amount: row[DB.amount],
     paid: row[DB.paid],
     due_date: row[DB.due],
+    essential: row.essencial,
     created_at: row[DB.created]
   };
 }
@@ -480,7 +483,9 @@ async function loadMonth() {
           settingsResult.data[DB.percentages]
         )
           ? settingsResult.data[DB.percentages].map(Number)
-          : [30, 25, 25, 20]
+          : [30, 25, 25, 20],
+        emergencyFundCurrent: Number(settingsResult.data.fundo_emergencia || 0),
+        emergencyFundMonths: Number(settingsResult.data.meses_fundo_emergencia || 6)
       };
     }
 
@@ -506,6 +511,10 @@ function totals() {
     (s, x) => s + Number(x.amount || 0), 0
   );
 
+  const essentialExpenses = rowsExpense
+    .filter(x => x.essential === true)
+    .reduce((s, x) => s + Number(x.amount || 0), 0);
+
   const paid = rowsExpense
     .filter(x => x.paid)
     .reduce((s, x) => s + Number(x.amount || 0), 0);
@@ -514,6 +523,7 @@ function totals() {
     income,
     expenses,
     paid,
+    essentialExpenses,
     remaining: income - expenses
   };
 }
@@ -587,6 +597,12 @@ function render() {
         data-field="amount"
         value="${Number(x.amount)}">
 
+      <select aria-label="Classificação da despesa" data-kind="expense" data-id="${x.id}" data-field="essential">
+        <option value="" ${x.essential == null ? "selected" : ""}>Por classificar</option>
+        <option value="true" ${x.essential === true ? "selected" : ""}>Essencial</option>
+        <option value="false" ${x.essential === false ? "selected" : ""}>Não essencial</option>
+      </select>
+
       <button
         type="button"
         data-delete="expense"
@@ -611,7 +627,22 @@ function render() {
   `).join("") ||
     '<p class="muted">Ainda não adicionaste despesas.</p>';
 
+  renderEmergencyFund(t);
   renderAllocation();
+}
+
+function renderEmergencyFund(t = totals()) {
+  const target = t.essentialExpenses * Number(settings.emergencyFundMonths || 6);
+  const current = Math.max(0, Number(settings.emergencyFundCurrent || 0));
+  const progress = target > 0 ? Math.min(100, current / target * 100) : 0;
+  $("essential-monthly").textContent = money(t.essentialExpenses);
+  $("emergency-target").textContent = money(target);
+  $("emergency-current").value = current.toFixed(2);
+  $("emergency-months").value = String(settings.emergencyFundMonths || 6);
+  $("emergency-progress").textContent = target > 0
+    ? `${progress.toFixed(0)}% concluído · faltam ${money(Math.max(0, target - current))}`
+    : "Classifica as despesas essenciais para calcular a meta.";
+  $("emergency-progress-bar").style.width = `${progress}%`;
 }
 
 // ============================================
@@ -720,7 +751,7 @@ function ensureHolderField() {
 // ADICIONAR RECEITAS E DESPESAS
 // ============================================
 
-async function addEntry(type, name, amount, due) {
+async function addEntry(type, name, amount, due, essential) {
   if (!user) return;
 
   const numericAmount = Number(amount);
@@ -748,6 +779,7 @@ async function addEntry(type, name, amount, due) {
   } else {
     payload[DB.paid] = false;
     payload[DB.due] = due || null;
+    payload.essencial = essential === "true" ? true : essential === "false" ? false : null;
   }
 
   const table = type === "income"
@@ -776,12 +808,16 @@ async function updateEntry(type, id, field, value) {
 
   const column = field === "name"
     ? DB.name
-    : DB.amount;
+    : field === "essential"
+      ? "essencial"
+      : DB.amount;
 
   const patch = {
     [column]: field === "amount"
       ? Number(value)
-      : value
+      : field === "essential"
+        ? (value === "" ? null : value === "true")
+        : value
   };
 
   const { error } = await supabaseClient
@@ -831,6 +867,8 @@ async function saveSettings() {
     agregado_id: householdId,
     [DB.mode]: settings.mode,
     [DB.percentages]: p,
+    fundo_emergencia: Math.max(0, Number(settings.emergencyFundCurrent || 0)),
+    meses_fundo_emergencia: Number(settings.emergencyFundMonths || 6),
     [DB.updated]: new Date().toISOString()
   };
 
@@ -866,11 +904,13 @@ function openDialog(type) {
 
   $("entry-amount").value = "";
   $("entry-due").value = "";
+  if ($("essential-wrap")) $("entry-essential").value = "true";
 
   $("due-wrap").classList.toggle(
     "hidden",
     type !== "expense"
   );
+  $("essential-wrap").classList.toggle("hidden", type !== "expense");
 
   ensureHolderField();
 
@@ -914,6 +954,18 @@ $("manual-mode").onclick = () => {
 
 $("save-settings").onclick = saveSettings;
 
+$("emergency-current").addEventListener("change", () => {
+  settings.emergencyFundCurrent = Math.max(0, Number($("emergency-current").value) || 0);
+  renderEmergencyFund();
+});
+
+$("emergency-months").addEventListener("change", () => {
+  settings.emergencyFundMonths = Number($("emergency-months").value) || 6;
+  renderEmergencyFund();
+});
+
+$("save-emergency").onclick = saveSettings;
+
 // ============================================
 // EVENTOS DA RECUPERAÇÃO DA PASSWORD
 // ============================================
@@ -949,7 +1001,8 @@ $("entry-form").addEventListener("submit", async e => {
     editing,
     $("entry-name").value,
     $("entry-amount").value,
-    $("entry-due").value
+    $("entry-due").value,
+    $("entry-essential").value
   );
 
   $("entry-dialog").close();
