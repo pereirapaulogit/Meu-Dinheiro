@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="pt-PT">
 <head>
@@ -5,87 +6,411 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
   <title>Meu Dinheiro</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
   <main class="shell">
+
     <header class="topbar">
-      <div class="brand"><div class="brand-mark">€</div><div><h1>Meu Dinheiro</h1><p>GESTÃO FINANCEIRA FAMILIAR</p></div></div>
-      <div class="top-actions"><span id="sync-status" class="status">Não ligado</span><button id="logout-btn" class="ghost hidden">Terminar sessão</button></div>
+      <div class="brand">
+        <div class="brand-mark">€</div>
+        <div>
+          <h1>Meu Dinheiro</h1>
+          <p>GESTÃO FINANCEIRA FAMILIAR</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <span id="sync-status" class="status">Não ligado</span>
+        <button id="logout-btn" class="ghost hidden">Terminar sessão</button>
+      </div>
     </header>
+
+    <!-- CONFIGURAÇÃO DO SUPABASE -->
 
     <section id="setup-screen" class="panel setup">
       <div class="eyebrow">PRIMEIRA CONFIGURAÇÃO</div>
+
       <h2>O teu dinheiro, organizado.</h2>
-      <p class="muted">Liga a aplicação à tua base de dados privada Supabase para guardar e sincronizar os dados entre dispositivos.</p>
-      <label>Supabase Project URL<input id="supabase-url" placeholder="https://xxxx.supabase.co"></label>
-      <label>Supabase anon/public key<textarea id="supabase-key" rows="2" placeholder="eyJ..."></textarea></label>
-      <button id="connect-btn" class="primary">Ligar à minha base de dados</button>
+
+      <p class="muted">
+        Liga a aplicação à tua base de dados privada Supabase para guardar
+        e sincronizar os dados entre dispositivos.
+      </p>
+
+      <label>
+        Supabase Project URL
+        <input id="supabase-url" placeholder="https://xxxx.supabase.co">
+      </label>
+
+      <label>
+        Supabase anon/public key
+        <textarea id="supabase-key" rows="2" placeholder="eyJ..."></textarea>
+      </label>
+
+      <button id="connect-btn" class="primary">
+        Ligar à minha base de dados
+      </button>
+
       <p id="setup-error" class="error"></p>
-      <div class="hint">Ainda não tens projeto Supabase? Consulta o ficheiro <strong>COMEÇAR.txt</strong> incluído nesta pasta. A configuração é gratuita para começar.</div>
+
+      <div class="hint">
+        Ainda não tens projeto Supabase? Consulta o ficheiro
+        <strong>COMEÇAR.txt</strong> incluído nesta pasta.
+        A configuração é gratuita para começar.
+      </div>
     </section>
 
+    <!-- ENTRAR NA CONTA -->
+
     <section id="auth-screen" class="panel auth hidden">
-      <div class="eyebrow">CONTA PRIVADA</div><h2 id="auth-title">Entrar na tua conta</h2>
-      <p class="muted">A tua informação financeira fica associada à tua conta.</p>
-      <label>Email<input id="email" type="email" autocomplete="email" placeholder="tu@email.com"></label>
-      <label>Palavra-passe<input id="password" type="password" autocomplete="current-password" placeholder="Mínimo de 6 caracteres"></label>
+      <div class="eyebrow">CONTA PRIVADA</div>
+
+      <h2 id="auth-title">Entrar na tua conta</h2>
+
+      <p class="muted">
+        A tua informação financeira fica associada à tua conta.
+      </p>
+
+      <label>
+        Email
+        <input
+          id="email"
+          type="email"
+          autocomplete="email"
+          placeholder="tu@email.com"
+        >
+      </label>
+
+      <label>
+        Palavra-passe
+        <input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Mínimo de 6 caracteres"
+        >
+      </label>
+
       <button id="auth-btn" class="primary">Entrar</button>
-      <button id="auth-toggle" class="text-btn">Criar uma conta nova</button>
+
+      <button id="auth-toggle" class="text-btn">
+        Criar uma conta nova
+      </button>
+
+      <!-- NOVO: RECUPERAR PALAVRA-PASSE -->
+
+      <button
+        id="forgot-password"
+        class="text-btn"
+        type="button"
+      >
+        Esqueci-me da palavra-passe
+      </button>
+
       <p id="auth-error" class="error"></p>
     </section>
 
+    <!-- NOVO: PEDIR EMAIL DE RECUPERAÇÃO -->
+
+    <section id="recovery-screen" class="panel auth hidden">
+      <div class="eyebrow">RECUPERAÇÃO DE CONTA</div>
+
+      <h2>Recuperar palavra-passe</h2>
+
+      <p class="muted">
+        Introduz o email associado à tua conta.
+        Vamos enviar-te um link para criares uma nova palavra-passe.
+      </p>
+
+      <label>
+        Email
+        <input
+          id="recovery-email"
+          type="email"
+          autocomplete="email"
+          placeholder="tu@email.com"
+        >
+      </label>
+
+      <button
+        id="send-recovery"
+        class="primary"
+        type="button"
+      >
+        Enviar email de recuperação
+      </button>
+
+      <button
+        id="back-to-login"
+        class="text-btn"
+        type="button"
+      >
+        Voltar ao início de sessão
+      </button>
+
+      <p id="recovery-message" class="error"></p>
+    </section>
+
+    <!-- NOVO: DEFINIR NOVA PALAVRA-PASSE -->
+
+    <section id="reset-screen" class="panel auth hidden">
+      <div class="eyebrow">NOVA PALAVRA-PASSE</div>
+
+      <h2>Escolhe uma nova palavra-passe</h2>
+
+      <p class="muted">
+        Introduz a nova palavra-passe e confirma-a.
+      </p>
+
+      <label>
+        Nova palavra-passe
+        <input
+          id="new-password"
+          type="password"
+          autocomplete="new-password"
+          minlength="6"
+          placeholder="Mínimo de 6 caracteres"
+        >
+      </label>
+
+      <label>
+        Confirmar palavra-passe
+        <input
+          id="confirm-password"
+          type="password"
+          autocomplete="new-password"
+          minlength="6"
+          placeholder="Repete a nova palavra-passe"
+        >
+      </label>
+
+      <button
+        id="save-new-password"
+        class="primary"
+        type="button"
+      >
+        Guardar nova palavra-passe
+      </button>
+
+      <p id="reset-message" class="error"></p>
+    </section>
+
+    <!-- PAINEL PRINCIPAL -->
+
     <section id="app-screen" class="hidden">
-      <div class="welcome-row"><div><div class="eyebrow">PAINEL FAMILIAR</div><h2>Resumo do orçamento</h2></div><input id="month" type="month"></div>
+
+      <div class="welcome-row">
+        <div>
+          <div class="eyebrow">PAINEL FAMILIAR</div>
+          <h2>Resumo do orçamento</h2>
+        </div>
+
+        <input id="month" type="month">
+      </div>
+
       <div class="metrics">
-        <article class="metric hero"><span>Rendimento familiar</span><strong id="total-income">0 €</strong><small>Todos os rendimentos do mês</small></article>
-        <article class="metric"><span>Despesas do mês</span><strong id="total-expenses">0 €</strong><small id="expense-detail">0 € pagas · 0 € por pagar</small></article>
-        <article class="metric"><span>Disponível após despesas</span><strong id="available">0 €</strong><small>Antes de poupança e investimento</small></article>
+
+        <article class="metric hero">
+          <span>Rendimento familiar</span>
+          <strong id="total-income">0 €</strong>
+          <small>Todos os rendimentos do mês</small>
+        </article>
+
+        <article class="metric">
+          <span>Despesas do mês</span>
+          <strong id="total-expenses">0 €</strong>
+          <small id="expense-detail">
+            0 € pagas · 0 € por pagar
+          </small>
+        </article>
+
+        <article class="metric">
+          <span>Disponível após despesas</span>
+          <strong id="available">0 €</strong>
+          <small>Antes de poupança e investimento</small>
+        </article>
+
       </div>
 
       <div class="columns">
-        <section class="panel">
-          <div class="section-head"><div><div class="eyebrow">ENTRADAS</div><h3>Rendimentos</h3></div><button id="add-income" class="small">+ Adicionar</button></div>
-          <div id="income-list" class="entry-list"></div>
-          <div class="list-total"><span>Total familiar</span><strong id="income-sum">0 €</strong></div>
-        </section>
+
+        <!-- RENDIMENTOS -->
 
         <section class="panel">
-          <div class="section-head"><div><div class="eyebrow">SAÍDAS</div><h3>Despesas</h3></div><button id="add-expense" class="small">+ Adicionar</button></div>
-          <div id="expense-list" class="entry-list"></div>
-          <div class="list-total"><span>Total de despesas</span><strong id="expense-sum">0 €</strong></div>
+
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">ENTRADAS</div>
+              <h3>Rendimentos</h3>
+            </div>
+
+            <button id="add-income" class="small">
+              + Adicionar
+            </button>
+          </div>
+
+          <div id="income-list" class="entry-list"></div>
+
+          <div class="list-total">
+            <span>Total familiar</span>
+            <strong id="income-sum">0 €</strong>
+          </div>
+
         </section>
+
+        <!-- DESPESAS -->
+
+        <section class="panel">
+
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">SAÍDAS</div>
+              <h3>Despesas</h3>
+            </div>
+
+            <button id="add-expense" class="small">
+              + Adicionar
+            </button>
+          </div>
+
+          <div id="expense-list" class="entry-list"></div>
+
+          <div class="list-total">
+            <span>Total de despesas</span>
+            <strong id="expense-sum">0 €</strong>
+          </div>
+
+        </section>
+
       </div>
 
+      <!-- DISTRIBUIÇÃO DO DINHEIRO -->
+
       <section class="panel allocation">
-        <div class="section-head"><div><div class="eyebrow">PLANEAMENTO</div><h3>Distribuição do dinheiro restante</h3></div>
-          <div class="segmented"><button id="auto-mode" class="selected">Automático</button><button id="manual-mode">Manual</button></div>
+
+        <div class="section-head">
+
+          <div>
+            <div class="eyebrow">PLANEAMENTO</div>
+            <h3>Distribuição do dinheiro restante</h3>
+          </div>
+
+          <div class="segmented">
+            <button id="auto-mode" class="selected">
+              Automático
+            </button>
+
+            <button id="manual-mode">
+              Manual
+            </button>
+          </div>
+
         </div>
-        <p class="muted compact">As despesas são retiradas primeiro. A distribuição incide apenas sobre o saldo que sobra.</p>
+
+        <p class="muted compact">
+          As despesas são retiradas primeiro.
+          A distribuição incide apenas sobre o saldo que sobra.
+        </p>
+
         <div id="allocation-list"></div>
-        <div class="allocation-foot"><span>Total distribuído <strong id="allocation-total">100%</strong></span><span>Por distribuir <strong id="unallocated">0 €</strong></span></div>
+
+        <div class="allocation-foot">
+          <span>
+            Total distribuído
+            <strong id="allocation-total">100%</strong>
+          </span>
+
+          <span>
+            Por distribuir
+            <strong id="unallocated">0 €</strong>
+          </span>
+        </div>
+
         <div id="allocation-warning" class="hint"></div>
-        <button id="save-settings" class="primary slim">Guardar distribuição</button>
+
+        <button id="save-settings" class="primary slim">
+          Guardar distribuição
+        </button>
+
       </section>
-      <footer>Os valores são privados. Não partilhes a tua chave de serviço Supabase. A aplicação utiliza apenas a chave pública (anon).</footer>
+
+      <footer>
+        Os valores são privados. Não partilhes a tua chave de serviço
+        Supabase. A aplicação utiliza apenas a chave pública (anon).
+      </footer>
+
     </section>
   </main>
 
+  <!-- JANELA PARA ADICIONAR RENDIMENTOS E DESPESAS -->
+
   <dialog id="entry-dialog">
+
     <form method="dialog" id="entry-form">
-      <div class="section-head"><h3 id="dialog-title">Novo registo</h3><button class="icon-btn" value="cancel" aria-label="Fechar">×</button></div>
+
+      <div class="section-head">
+        <h3 id="dialog-title">Novo registo</h3>
+
+        <button
+          class="icon-btn"
+          value="cancel"
+          aria-label="Fechar"
+        >
+          ×
+        </button>
+      </div>
+
       <input type="hidden" id="entry-type">
-      <label>Descrição<input id="entry-name" required maxlength="80" placeholder="Ex.: Ordenado"></label>
-      <label>Valor (€)<input id="entry-amount" type="number" min="0" step="0.01" required placeholder="0,00"></label>
-      <label id="due-wrap" class="hidden">Data de vencimento<input id="entry-due" type="date"></label>
-      <button id="entry-save" class="primary" value="default">Guardar</button>
+
+      <label>
+        Descrição
+        <input
+          id="entry-name"
+          required
+          maxlength="80"
+          placeholder="Ex.: Ordenado"
+        >
+      </label>
+
+      <label>
+        Valor (€)
+        <input
+          id="entry-amount"
+          type="number"
+          min="0"
+          step="0.01"
+          required
+          placeholder="0,00"
+        >
+      </label>
+
+      <label id="due-wrap" class="hidden">
+        Data de vencimento
+        <input id="entry-due" type="date">
+      </label>
+
+      <button id="entry-save" class="primary" value="default">
+        Guardar
+      </button>
+
     </form>
+
   </dialog>
+
   <div id="toast" class="toast"></div>
+
+  <!-- FICHEIRO JAVASCRIPT -->
+
   <script src="app.js"></script>
+
 </body>
 </html>
