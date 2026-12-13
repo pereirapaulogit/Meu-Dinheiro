@@ -1,7 +1,7 @@
 
 // ============================================
 // MEU DINHEIRO — APP.JS
-// Supabase + autenticação + recuperação de password
+// https://pereirapaulogit.github.io/Meu-Dinheiro/ + autenticação + recuperação de password
 // Compatível com as tabelas portuguesas existentes
 // ============================================
 
@@ -10,6 +10,8 @@ let user = null;
 let householdId = null;
 let rowsIncome = [];
 let rowsExpense = [];
+let historyIncome = [];
+let historyExpense = [];
 let settings = {
   mode: "auto",
   percentages: [30, 25, 25, 20],
@@ -435,6 +437,10 @@ async function loadMonth() {
   if (!user || !supabaseClient) return;
 
   const m = $("month").value || monthNow();
+  const [selectedYear, selectedMonth] = m.split("-").map(Number);
+  const selectedDate = new Date(selectedYear, selectedMonth - 1, 1);
+  const firstHistoryDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth() - 2, 1);
+  const historyStart = `${firstHistoryDate.getFullYear()}-${String(firstHistoryDate.getMonth() + 1).padStart(2, "0")}`;
 
   status("A sincronizar…");
 
@@ -442,6 +448,8 @@ async function loadMonth() {
     const [
       incomeResult,
       expenseResult,
+      historyIncomeResult,
+      historyExpenseResult,
       settingsResult
     ] = await Promise.all([
       supabaseClient
@@ -459,6 +467,20 @@ async function loadMonth() {
         .order(DB.created),
 
       supabaseClient
+        .from(DB.incomes)
+        .select("*")
+        .eq("agregado_id", householdId)
+        .gte(DB.month, historyStart)
+        .lte(DB.month, m),
+
+      supabaseClient
+        .from(DB.expenses)
+        .select("*")
+        .eq("agregado_id", householdId)
+        .gte(DB.month, historyStart)
+        .lte(DB.month, m),
+
+      supabaseClient
         .from(DB.settings)
         .select("*")
         .eq(DB.user, user.id)
@@ -468,6 +490,8 @@ async function loadMonth() {
     for (const result of [
       incomeResult,
       expenseResult,
+      historyIncomeResult,
+      historyExpenseResult,
       settingsResult
     ]) {
       if (result.error) throw result.error;
@@ -475,6 +499,8 @@ async function loadMonth() {
 
     rowsIncome = (incomeResult.data || []).map(normalizeIncome);
     rowsExpense = (expenseResult.data || []).map(normalizeExpense);
+    historyIncome = (historyIncomeResult.data || []).map(normalizeIncome);
+    historyExpense = (historyExpenseResult.data || []).map(normalizeExpense);
 
     if (settingsResult.data) {
       settings = {
@@ -628,6 +654,7 @@ function render() {
     '<p class="muted">Ainda não adicionaste despesas.</p>';
 
   renderEmergencyFund(t);
+  renderInvestmentRecommendation();
   renderAllocation();
 }
 
@@ -643,6 +670,70 @@ function renderEmergencyFund(t = totals()) {
     ? `${progress.toFixed(0)}% concluído · faltam ${money(Math.max(0, target - current))}`
     : "Classifica as despesas essenciais para calcular a meta.";
   $("emergency-progress-bar").style.width = `${progress}%`;
+}
+
+// ============================================
+// RECOMENDAÇÃO PRUDENTE DE INVESTIMENTO
+// Usa os últimos 3 meses até ao mês selecionado.
+// Não grava investimentos nem executa aplicações financeiras.
+// ============================================
+
+function renderInvestmentRecommendation() {
+  const selected = $("month").value || monthNow();
+  const [year, month] = selected.split("-").map(Number);
+  const months = [];
+  for (let offset = 2; offset >= 0; offset--) {
+    const d = new Date(year, month - 1 - offset, 1);
+    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }
+
+  const monthsWithData = months.filter(m =>
+    historyIncome.some(x => x.month === m) || historyExpense.some(x => x.month === m)
+  );
+  const divisor = monthsWithData.length;
+  const incomeSum = historyIncome.reduce((sum, x) => sum + Number(x.amount || 0), 0);
+  const expenseSum = historyExpense.reduce((sum, x) => sum + Number(x.amount || 0), 0);
+  // Para segurança, despesas por classificar também contam como essenciais.
+  const essentialSum = historyExpense
+    .filter(x => x.essential !== false)
+    .reduce((sum, x) => sum + Number(x.amount || 0), 0);
+
+  const averageIncome = divisor ? incomeSum / divisor : 0;
+  const averageExpenses = divisor ? expenseSum / divisor : 0;
+  const averageEssential = divisor ? essentialSum / divisor : 0;
+  const averageSurplus = averageIncome - averageExpenses;
+  const target = averageEssential * Number(settings.emergencyFundMonths || 6);
+  const currentFund = Math.max(0, Number(settings.emergencyFundCurrent || 0));
+  const fundGap = Math.max(0, target - currentFund);
+
+  let recommendation = 0;
+  let reserve = Math.max(0, averageSurplus) * 0.20;
+  let message = "";
+  let detail = "";
+
+  if (divisor < 2) {
+    message = "Ainda não há histórico suficiente.";
+    detail = "Regista pelo menos dois meses completos de rendimentos e despesas para obter uma recomendação prudente.";
+  } else if (averageSurplus <= 0) {
+    message = "Recomendação atual: 0 € por mês.";
+    detail = "A média das despesas é igual ou superior à média dos rendimentos. Primeiro é importante recuperar margem no orçamento.";
+  } else if (fundGap > 0) {
+    message = "Recomendação atual: 0 € por mês para investimentos.";
+    const monthlyEmergency = Math.min(averageSurplus * 0.50, fundGap / 12);
+    detail = `O fundo de emergência ainda não atingiu a meta. Como orientação, direciona até ${money(monthlyEmergency)} por mês para o fundo e mantém o restante como margem de segurança. A recomendação de investimento fica suspensa até completar o fundo.`;
+  } else {
+    recommendation = Math.max(0, (averageSurplus - reserve) * 0.50);
+    message = `Investimento mensal recomendado: ${money(recommendation)}.`;
+    detail = `Cálculo conservador: média mensal disponível de ${money(averageSurplus)}, reserva de segurança de ${money(reserve)} e metade do valor restante como limite de investimento. Não é uma ordem para investir.`;
+  }
+
+  $("investment-recommended").textContent = money(recommendation);
+  $("investment-summary").textContent = message;
+  $("investment-detail").textContent = detail;
+  $("investment-average-income").textContent = money(averageIncome);
+  $("investment-average-expenses").textContent = money(averageExpenses);
+  $("investment-average-surplus").textContent = money(averageSurplus);
+  $("investment-history").textContent = divisor === 1 ? "1 mês com registos" : `${divisor} meses com registos`;
 }
 
 // ============================================
