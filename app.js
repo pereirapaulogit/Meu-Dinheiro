@@ -1,7 +1,7 @@
 
 // ============================================
 // MEU DINHEIRO - APP.JS
-// Versão corrigida para Supabase em português
+// Versão com diagnóstico de sincronização
 // ============================================
 
 let supabaseClient = null;
@@ -10,20 +10,20 @@ let rowsIncome = [];
 let rowsExpense = [];
 let settings = {
   mode: "auto",
-  percentages: [30, 25, 25, 20]
+  percentages: [30, 25, 25, 20],
 };
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
-const money = n =>
+const money = (n) =>
   (Number(n) || 0).toLocaleString("pt-PT", {
     style: "currency",
-    currency: "EUR"
+    currency: "EUR",
   });
 
 const monthNow = () => {
   const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 };
 
 let editing = null;
@@ -49,7 +49,7 @@ function status(msg) {
 function config() {
   return {
     url: $("supabase-url").value.trim(),
-    key: $("supabase-key").value.trim()
+    key: $("supabase-key").value.trim(),
   };
 }
 
@@ -72,8 +72,7 @@ async function connect() {
 
     supabaseClient = window.supabase.createClient(c.url, c.key);
 
-    const { data, error } =
-      await supabaseClient.auth.getSession();
+    const { data, error } = await supabaseClient.auth.getSession();
 
     if (error) throw error;
 
@@ -85,10 +84,8 @@ async function connect() {
     } else {
       show("auth-screen");
     }
-
   } catch (e) {
-    $("setup-error").textContent =
-      "Erro de ligação: " + e.message;
+    $("setup-error").textContent = "Erro de ligação: " + e.message;
   }
 }
 
@@ -97,41 +94,31 @@ async function connect() {
 // ============================================
 
 function toggleAuth() {
-  const signup =
-    $("auth-title").dataset.signup !== "1";
+  const signup = $("auth-title").dataset.signup !== "1";
 
-  $("auth-title").dataset.signup =
-    signup ? "1" : "0";
+  $("auth-title").dataset.signup = signup ? "1" : "0";
 
-  $("auth-title").textContent =
-    signup ? "Criar conta" : "Entrar na tua conta";
+  $("auth-title").textContent = signup ? "Criar conta" : "Entrar na tua conta";
 
-  $("auth-btn").textContent =
-    signup ? "Criar conta" : "Entrar";
+  $("auth-btn").textContent = signup ? "Criar conta" : "Entrar";
 
-  $("auth-toggle").textContent =
-    signup ? "Já tenho conta" : "Criar uma conta nova";
+  $("auth-toggle").textContent = signup
+    ? "Já tenho conta"
+    : "Criar uma conta nova";
 }
 
 async function authAction() {
   const email = $("email").value.trim();
   const password = $("password").value;
 
-  const signup =
-    $("auth-title").dataset.signup === "1";
+  const signup = $("auth-title").dataset.signup === "1";
 
   $("auth-error").textContent = "";
 
   try {
     const result = signup
-      ? await supabaseClient.auth.signUp({
-          email,
-          password
-        })
-      : await supabaseClient.auth.signInWithPassword({
-          email,
-          password
-        });
+      ? await supabaseClient.auth.signUp({ email, password })
+      : await supabaseClient.auth.signInWithPassword({ email, password });
 
     if (result.error) throw result.error;
 
@@ -143,7 +130,6 @@ async function authAction() {
 
     user = result.data.user;
     await enterApp();
-
   } catch (e) {
     $("auth-error").textContent = e.message;
   }
@@ -176,7 +162,6 @@ async function loadMonth() {
 
   try {
     const [a, b, c] = await Promise.all([
-
       supabaseClient
         .from("md_receitas")
         .select("*")
@@ -195,8 +180,7 @@ async function loadMonth() {
         .from("md_definicoes")
         .select("*")
         .eq("utilizador_id", user.id)
-        .maybeSingle()
-
+        .maybeSingle(),
     ]);
 
     for (const r of [a, b, c]) {
@@ -209,7 +193,7 @@ async function loadMonth() {
     if (c.data) {
       settings = {
         mode: c.data.modo || "auto",
-        percentages: c.data.percentagens || [30,25,25,20]
+        percentages: c.data.percentagens || [30, 25, 25, 20],
       };
     }
 
@@ -217,9 +201,15 @@ async function loadMonth() {
     status("Sincronizado");
 
   } catch (e) {
-    console.error(e);
-    toast("Erro ao sincronizar: " + e.message);
-    status("Erro de sincronização");
+    console.error("ERRO SUPABASE:", e);
+
+    const detalhe = e?.message || String(e);
+
+    status("Erro: " + detalhe);
+
+    alert("ERRO AO SINCRONIZAR:\n\n" + detalhe);
+
+    toast("Erro ao sincronizar: " + detalhe);
   }
 }
 
@@ -228,24 +218,19 @@ async function loadMonth() {
 // ============================================
 
 function totals() {
+  const income = rowsIncome.reduce((s, x) => s + Number(x.valor || 0), 0);
 
-  const income = rowsIncome.reduce(
-    (s,x) => s + Number(x.valor || 0), 0
-  );
-
-  const expenses = rowsExpense.reduce(
-    (s,x) => s + Number(x.valor || 0), 0
-  );
+  const expenses = rowsExpense.reduce((s, x) => s + Number(x.valor || 0), 0);
 
   const paid = rowsExpense
-    .filter(x => x.paga)
-    .reduce((s,x) => s + Number(x.valor || 0), 0);
+    .filter((x) => x.paga)
+    .reduce((s, x) => s + Number(x.valor || 0), 0);
 
   return {
     income,
     expenses,
     paid,
-    remaining: income - expenses
+    remaining: income - expenses,
   };
 }
 
@@ -254,15 +239,13 @@ function totals() {
 // ============================================
 
 function render() {
-
   const t = totals();
 
   $("total-income").textContent = money(t.income);
   $("total-expenses").textContent = money(t.expenses);
 
   $("expense-detail").textContent =
-    money(t.paid) + " pagas · " +
-    money(t.expenses-t.paid) + " por pagar";
+    money(t.paid) + " pagas · " + money(t.expenses - t.paid) + " por pagar";
 
   $("available").textContent = money(t.remaining);
 
@@ -270,78 +253,18 @@ function render() {
   $("expense-sum").textContent = money(t.expenses);
 
   $("income-list").innerHTML =
-    rowsIncome.map(x => `
-      <div class="entry">
-
-        <input
-          aria-label="Descrição do rendimento"
-          data-kind="income"
-          data-id="${x.id}"
-          data-field="nome"
-          value="${esc(x.nome)}">
-
-        <span>${esc(x.titular || "Outros")}</span>
-
-        <input
-          class="amount"
-          type="number"
-          min="0"
-          step=".01"
-          data-kind="income"
-          data-id="${x.id}"
-          data-field="valor"
-          value="${x.valor}">
-
-        <button
-          data-delete="income"
-          data-id="${x.id}">×</button>
-
-      </div>
-    `).join("") ||
-    '<p class="muted">Ainda não adicionaste rendimentos.</p>';
+    rowsIncome
+      .map(
+        (x) => ` <div class="entry"> <input aria-label="Descrição do rendimento" data-kind="income" data-id="${x.id}" data-field="nome" value="${esc(x.nome)}"> <span>${esc(x.titular || "Outros")}</span> <input class="amount" type="number" min="0" step=".01" data-kind="income" data-id="${x.id}" data-field="valor" value="${x.valor}"> <button data-delete="income" data-id="${x.id}">×</button> </div> `
+      )
+      .join("") || '<p class="muted">Ainda não adicionaste rendimentos.</p>';
 
   $("expense-list").innerHTML =
-    rowsExpense.map(x => `
-      <div class="entry">
-
-        <input
-          aria-label="Descrição da despesa"
-          data-kind="expense"
-          data-id="${x.id}"
-          data-field="nome"
-          value="${esc(x.nome)}">
-
-        <input
-          class="amount"
-          type="number"
-          min="0"
-          step=".01"
-          data-kind="expense"
-          data-id="${x.id}"
-          data-field="valor"
-          value="${x.valor}">
-
-        <button
-          data-delete="expense"
-          data-id="${x.id}">×</button>
-
-        <label class="paid-toggle">
-          <input
-            type="checkbox"
-            data-paid="${x.id}"
-            ${x.paga ? "checked" : ""}>
-          ${x.paga ? "Paga" : "Por pagar"}
-
-          ${x.data_vencimento
-            ? "· Vence " +
-              new Date(x.data_vencimento+"T12:00:00")
-                .toLocaleDateString("pt-PT")
-            : ""}
-        </label>
-
-      </div>
-    `).join("") ||
-    '<p class="muted">Ainda não adicionaste despesas.</p>';
+    rowsExpense
+      .map(
+        (x) => ` <div class="entry"> <input aria-label="Descrição da despesa" data-kind="expense" data-id="${x.id}" data-field="nome" value="${esc(x.nome)}"> <input class="amount" type="number" min="0" step=".01" data-kind="expense" data-id="${x.id}" data-field="valor" value="${x.valor}"> <button data-delete="expense" data-id="${x.id}">×</button> <label class="paid-toggle"> <input type="checkbox" data-paid="${x.id}" ${x.paga ? "checked" : ""}> ${x.paga ? "Paga" : "Por pagar"} ${ x.data_vencimento ? "· Vence " + new Date(x.data_vencimento + "T12:00:00").toLocaleDateString("pt-PT") : "" } </label> </div> `
+      )
+      .join("") || '<p class="muted">Ainda não adicionaste despesas.</p>';
 
   renderAllocation();
 }
@@ -351,13 +274,17 @@ function render() {
 // ============================================
 
 function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  }[c]));
+  return String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      }[c])
+  );
 }
 
 // ============================================
@@ -365,92 +292,57 @@ function esc(s) {
 // ============================================
 
 function renderAllocation() {
-
   const t = totals();
 
-  const p = settings.mode === "auto"
-    ? [30,25,25,20]
-    : settings.percentages;
+  const p = settings.mode === "auto" ? [30, 25, 25, 20] : settings.percentages;
 
   const names = [
     "Poupança",
     "Investimentos",
     "Fundo de emergência",
-    "Dinheiro livre"
+    "Dinheiro livre",
   ];
 
-  const sum = p.reduce(
-    (a,b) => a + Number(b || 0), 0
-  );
+  const sum = p.reduce((a, b) => a + Number(b || 0), 0);
 
-  $("auto-mode").classList.toggle(
-    "selected", settings.mode === "auto"
-  );
+  $("auto-mode").classList.toggle("selected", settings.mode === "auto");
+  $("manual-mode").classList.toggle("selected", settings.mode === "manual");
 
-  $("manual-mode").classList.toggle(
-    "selected", settings.mode === "manual"
-  );
-
-  $("allocation-list").innerHTML =
-    names.map((n,i) => `
-      <div class="allocation-row">
-
-        <label>
-          ${n}
-          <strong>
-            ${money(Math.max(0,t.remaining)*p[i]/100)}
-          </strong>
-        </label>
-
-        ${
-          settings.mode === "manual"
-          ? `<input type="number"
-               min="0" max="100"
-               data-pct="${i}"
-               value="${p[i]}">`
-          : `<strong>${p[i]}%</strong>`
-        }
-
-        <div class="sub">
-          <i style="width:${Math.max(0,Math.min(100,p[i]))}%"></i>
-        </div>
-
-      </div>
-    `).join("");
+  $("allocation-list").innerHTML = names
+    .map(
+      (n, i) => ` <div class="allocation-row"> <label> ${n} <strong> ${money((Math.max(0, t.remaining) * p[i]) / 100)} </strong> </label> ${ settings.mode === "manual" ? `<input type="number" min="0" max="100" data-pct="${i}" value="${p[i]}">` : `<strong>${p[i]}%</strong>` } <div class="sub"> <i style="width:${Math.max(0, Math.min(100, p[i]))}%"></i> </div> </div> `
+    )
+    .join("");
 
   $("allocation-total").textContent = sum + "%";
+  $("allocation-total").style.color = sum === 100 ? "#b8f36b" : "#ff9b9b";
 
-  $("allocation-total").style.color =
-    sum === 100 ? "#b8f36b" : "#ff9b9b";
-
-  $("unallocated").textContent =
-    money(Math.max(0,t.remaining)*(100-sum)/100);
+  $("unallocated").textContent = money(
+    (Math.max(0, t.remaining) * (100 - sum)) / 100
+  );
 
   $("allocation-warning").textContent =
     t.remaining < 0
       ? "As despesas excedem os rendimentos."
       : sum === 100
-        ? "O saldo disponível está totalmente distribuído."
-        : sum < 100
-          ? "Ainda existe uma parte do saldo por atribuir."
-          : "A distribuição ultrapassa o saldo disponível.";
+      ? "O saldo disponível está totalmente distribuído."
+      : sum < 100
+      ? "Ainda existe uma parte do saldo por atribuir."
+      : "A distribuição ultrapassa o saldo disponível.";
 }
 
 // ============================================
 // ADICIONAR RENDIMENTOS E DESPESAS
 // ============================================
 
-async function addEntry(type,name,amount,due,titular) {
-
-  const table = type === "income"
-    ? "md_receitas"
-    : "md_despesas";
+async function addEntry(type, name, amount, due, titular) {
+  const table = type === "income" ? "md_receitas" : "md_despesas";
 
   const payload = {
     utilizador_id: user.id,
     mes: $("month").value,
     nome: name,
-    valor: Number(amount)
+    valor: Number(amount),
   };
 
   if (type === "income") {
@@ -460,9 +352,7 @@ async function addEntry(type,name,amount,due,titular) {
     payload.data_vencimento = due || null;
   }
 
-  const {error} = await supabaseClient
-    .from(table)
-    .insert(payload);
+  const { error } = await supabaseClient.from(table).insert(payload);
 
   if (error) {
     toast(error.message);
@@ -476,23 +366,18 @@ async function addEntry(type,name,amount,due,titular) {
 // EDITAR REGISTOS
 // ============================================
 
-async function updateEntry(type,id,field,value) {
-
-  const table = type === "income"
-    ? "md_receitas"
-    : "md_despesas";
+async function updateEntry(type, id, field, value) {
+  const table = type === "income" ? "md_receitas" : "md_despesas";
 
   const patch = {
-    [field]: field === "valor"
-      ? Number(value)
-      : value
+    [field]: field === "valor" ? Number(value) : value,
   };
 
-  const {error} = await supabaseClient
+  const { error } = await supabaseClient
     .from(table)
     .update(patch)
-    .eq("id",id)
-    .eq("utilizador_id",user.id);
+    .eq("id", id)
+    .eq("utilizador_id", user.id);
 
   if (error) {
     toast(error.message);
@@ -505,19 +390,16 @@ async function updateEntry(type,id,field,value) {
 // APAGAR REGISTOS
 // ============================================
 
-async function deleteEntry(type,id) {
-
-  const table = type === "income"
-    ? "md_receitas"
-    : "md_despesas";
+async function deleteEntry(type, id) {
+  const table = type === "income" ? "md_receitas" : "md_despesas";
 
   if (!confirm("Queres mesmo apagar este registo?")) return;
 
-  const {error} = await supabaseClient
+  const { error } = await supabaseClient
     .from(table)
     .delete()
-    .eq("id",id)
-    .eq("utilizador_id",user.id);
+    .eq("id", id)
+    .eq("utilizador_id", user.id);
 
   if (error) {
     toast(error.message);
@@ -532,21 +414,17 @@ async function deleteEntry(type,id) {
 // ============================================
 
 async function saveSettings() {
+  const p = settings.mode === "auto" ? [30, 25, 25, 20] : settings.percentages;
 
-  const p = settings.mode === "auto"
-    ? [30,25,25,20]
-    : settings.percentages;
-
-  const {error} = await supabaseClient
-    .from("md_definicoes")
-    .upsert({
+  const { error } = await supabaseClient.from("md_definicoes").upsert(
+    {
       utilizador_id: user.id,
       modo: settings.mode,
       percentagens: p,
-      atualizado_em: new Date().toISOString()
-    }, {
-      onConflict: "utilizador_id"
-    });
+      atualizado_em: new Date().toISOString(),
+    },
+    { onConflict: "utilizador_id" }
+  );
 
   if (error) {
     toast(error.message);
@@ -560,55 +438,36 @@ async function saveSettings() {
 // ============================================
 
 function openDialog(type) {
-
   editing = type;
 
   $("entry-type").value = type;
 
   $("dialog-title").textContent =
-    type === "income"
-      ? "Adicionar rendimento"
-      : "Adicionar despesa";
+    type === "income" ? "Adicionar rendimento" : "Adicionar despesa";
 
-  $("entry-name").value =
-    type === "income" ? "Ordenado" : "";
-
+  $("entry-name").value = type === "income" ? "Ordenado" : "";
   $("entry-amount").value = "";
   $("entry-due").value = "";
 
-  $("due-wrap").classList.toggle(
-    "hidden", type !== "expense"
-  );
+  $("due-wrap").classList.toggle("hidden", type !== "expense");
 
-  // Criar seletor de titular, caso ainda não exista.
   let owner = $("entry-owner");
 
   if (!owner) {
     owner = document.createElement("select");
     owner.id = "entry-owner";
-
-    owner.innerHTML = `
-      <option value="Paulo">Paulo</option>
-      <option value="Companheira">Companheira</option>
-      <option value="Outros">Outros</option>
-    `;
+    owner.innerHTML = `<option value="Paulo">Paulo</option><option value="Companheira">Companheira</option><option value="Outros">Outros</option>`;
 
     const label = document.createElement("label");
     label.textContent = "Titular do rendimento";
     label.id = "owner-label";
 
-    $("entry-name").parentElement.insertBefore(
-      label, $("entry-name")
-    );
-
-    $("entry-name").parentElement.insertBefore(
-      owner, $("entry-name")
-    );
+    $("entry-name").parentElement.insertBefore(label, $("entry-name"));
+    $("entry-name").parentElement.insertBefore(owner, $("entry-name"));
   }
 
   owner.classList.toggle("hidden", type !== "income");
   $("owner-label").classList.toggle("hidden", type !== "income");
-
   owner.value = "Paulo";
 
   $("entry-dialog").showModal();
@@ -622,14 +481,10 @@ $("connect-btn").onclick = connect;
 $("auth-btn").onclick = authAction;
 $("auth-toggle").onclick = toggleAuth;
 
-$("add-income").onclick =
-  () => openDialog("income");
+$("add-income").onclick = () => openDialog("income");
+$("add-expense").onclick = () => openDialog("expense");
 
-$("add-expense").onclick =
-  () => openDialog("expense");
-
-$("entry-form").addEventListener("submit", async e => {
-
+$("entry-form").addEventListener("submit", async (e) => {
   if (e.submitter?.value === "cancel") return;
 
   e.preventDefault();
@@ -666,7 +521,6 @@ $("save-settings").onclick = saveSettings;
 // ============================================
 
 $("logout-btn").onclick = async () => {
-
   await supabaseClient.auth.signOut();
 
   user = null;
@@ -682,8 +536,7 @@ $("logout-btn").onclick = async () => {
 // ALTERAÇÕES E PAGAMENTOS
 // ============================================
 
-document.addEventListener("change", async e => {
-
+document.addEventListener("change", async (e) => {
   const el = e.target;
 
   if (el.dataset.kind) {
@@ -697,12 +550,11 @@ document.addEventListener("change", async e => {
   }
 
   if (el.dataset.paid) {
-
-    const {error} = await supabaseClient
+    const { error } = await supabaseClient
       .from("md_despesas")
-      .update({paga: el.checked})
-      .eq("id",el.dataset.paid)
-      .eq("utilizador_id",user.id);
+      .update({ paga: el.checked })
+      .eq("id", el.dataset.paid)
+      .eq("utilizador_id", user.id);
 
     if (error) {
       toast(error.message);
@@ -714,17 +566,12 @@ document.addEventListener("change", async e => {
   }
 
   if (el.dataset.pct !== undefined) {
-
     const i = Number(el.dataset.pct);
+    const v = Math.max(0, Math.min(100, Number(el.value) || 0));
 
-    const v = Math.max(
-      0, Math.min(100, Number(el.value) || 0)
+    settings.percentages = settings.percentages.map((x, j) =>
+      i === j ? v : x
     );
-
-    settings.percentages =
-      settings.percentages.map(
-        (x,j) => i === j ? v : x
-      );
 
     renderAllocation();
   }
@@ -734,12 +581,11 @@ document.addEventListener("change", async e => {
 // APAGAR
 // ============================================
 
-document.addEventListener("click", e => {
-
+document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-delete]");
 
   if (b) {
-    deleteEntry(b.dataset.delete,b.dataset.id);
+    deleteEntry(b.dataset.delete, b.dataset.id);
   }
 });
 
@@ -748,7 +594,6 @@ document.addEventListener("click", e => {
 // ============================================
 
 (function init() {
-
   const u = localStorage.getItem("md_url");
   const k = localStorage.getItem("md_key");
 
@@ -757,5 +602,4 @@ document.addEventListener("click", e => {
     $("supabase-key").value = k;
     connect();
   }
-
 })();
