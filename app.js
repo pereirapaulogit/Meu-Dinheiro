@@ -7,6 +7,7 @@
 
 let supabaseClient = null;
 let user = null;
+let householdId = null;
 let rowsIncome = [];
 let rowsExpense = [];
 let settings = {
@@ -338,6 +339,37 @@ async function saveNewPassword() {
 }
 
 // ============================================
+// AGREGADO FAMILIAR
+// ============================================
+
+async function ensureHousehold() {
+  // Primeiro tenta encontrar o agregado a que o utilizador já pertence.
+  const { data: existingId, error: lookupError } =
+    await supabaseClient.rpc("md_meu_agregado");
+
+  if (lookupError) throw lookupError;
+
+  if (existingId) {
+    householdId = existingId;
+    return;
+  }
+
+  // Se ainda não pertencer a nenhum agregado, cria o primeiro
+  // e associa os registos antigos do utilizador através da função SQL.
+  const { data: createdId, error: createError } =
+    await supabaseClient.rpc("md_criar_agregado", {
+      p_nome: "A minha família"
+    });
+
+  if (createError) throw createError;
+  if (!createdId) {
+    throw new Error("Não foi possível identificar ou criar o agregado familiar.");
+  }
+
+  householdId = createdId;
+}
+
+// ============================================
 // ENTRAR NA APLICAÇÃO
 // ============================================
 
@@ -351,9 +383,16 @@ async function enterApp() {
 
   $("month").value = monthNow();
 
-  status("A sincronizar…");
+  status("A preparar o agregado familiar…");
 
-  await loadMonth();
+  try {
+    await ensureHousehold();
+    await loadMonth();
+  } catch (e) {
+    hide("app-screen");
+    toast("Não foi possível preparar o agregado familiar: " + e.message);
+    status("Erro de acesso familiar");
+  }
 }
 
 // ============================================
@@ -405,14 +444,14 @@ async function loadMonth() {
       supabaseClient
         .from(DB.incomes)
         .select("*")
-        .eq(DB.user, user.id)
+        .eq("agregado_id", householdId)
         .eq(DB.month, m)
         .order(DB.created),
 
       supabaseClient
         .from(DB.expenses)
         .select("*")
-        .eq(DB.user, user.id)
+        .eq("agregado_id", householdId)
         .eq(DB.month, m)
         .order(DB.created),
 
@@ -697,6 +736,7 @@ async function addEntry(type, name, amount, due) {
 
   const payload = {
     [DB.user]: user.id,
+    agregado_id: householdId,
     [DB.month]: $("month").value || monthNow(),
     [DB.name]: name.trim(),
     [DB.amount]: numericAmount
@@ -747,8 +787,7 @@ async function updateEntry(type, id, field, value) {
   const { error } = await supabaseClient
     .from(table)
     .update(patch)
-    .eq("id", id)
-    .eq(DB.user, user.id);
+    .eq("id", id);
 
   if (error) {
     toast("Não foi possível atualizar: " + error.message);
@@ -769,8 +808,7 @@ async function deleteEntry(type, id) {
   const { error } = await supabaseClient
     .from(table)
     .delete()
-    .eq("id", id)
-    .eq(DB.user, user.id);
+    .eq("id", id);
 
   if (error) {
     toast("Não foi possível apagar: " + error.message);
@@ -790,6 +828,7 @@ async function saveSettings() {
 
   const payload = {
     [DB.user]: user.id,
+    agregado_id: householdId,
     [DB.mode]: settings.mode,
     [DB.percentages]: p,
     [DB.updated]: new Date().toISOString()
@@ -966,8 +1005,7 @@ document.addEventListener("change", async e => {
       .update({
         [DB.paid]: el.checked
       })
-      .eq("id", el.dataset.paid)
-      .eq(DB.user, user.id);
+      .eq("id", el.dataset.paid);
 
     if (error) {
       toast("Não foi possível atualizar: " + error.message);
