@@ -9,7 +9,6 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -19,6 +18,7 @@
 <body>
   <main class="shell">
 
+    <!-- CABEÇALHO -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark">€</div>
@@ -34,16 +34,15 @@
       </div>
     </header>
 
-    <!-- CONFIGURAÇÃO DO SUPABASE -->
-
+    <!-- CONFIGURAÇÃO SUPABASE -->
     <section id="setup-screen" class="panel setup">
       <div class="eyebrow">PRIMEIRA CONFIGURAÇÃO</div>
 
       <h2>O teu dinheiro, organizado.</h2>
 
       <p class="muted">
-        Liga a aplicação à tua base de dados privada Supabase para guardar
-        e sincronizar os dados entre dispositivos.
+        Liga a aplicação à tua base de dados privada Supabase
+        para guardar e sincronizar os dados entre dispositivos.
       </p>
 
       <label>
@@ -53,7 +52,7 @@
 
       <label>
         Supabase anon/public key
-        <textarea id="supabase-key" rows="2" placeholder="eyJ..."></textarea>
+        <textarea id="supabase-key" rows="2" placeholder="sb_publishable_..."></textarea>
       </label>
 
       <button id="connect-btn" class="primary">
@@ -63,14 +62,13 @@
       <p id="setup-error" class="error"></p>
 
       <div class="hint">
-        Ainda não tens projeto Supabase? Consulta o ficheiro
-        <strong>COMEÇAR.txt</strong> incluído nesta pasta.
-        A configuração é gratuita para começar.
+        Ainda não tens projeto Supabase?
+        Consulta o ficheiro <strong>COMEÇAR.txt</strong>
+        incluído nesta pasta. A configuração é gratuita para começar.
       </div>
     </section>
 
     <!-- ENTRAR NA CONTA -->
-
     <section id="auth-screen" class="panel auth hidden">
       <div class="eyebrow">CONTA PRIVADA</div>
 
@@ -82,22 +80,15 @@
 
       <label>
         Email
-        <input
-          id="email"
-          type="email"
-          autocomplete="email"
-          placeholder="tu@email.com"
-        >
+        <input id="email" type="email"
+          autocomplete="email" placeholder="tu@email.com">
       </label>
 
       <label>
         Palavra-passe
-        <input
-          id="password"
-          type="password"
+        <input id="password" type="password"
           autocomplete="current-password"
-          placeholder="Mínimo de 6 caracteres"
-        >
+          placeholder="Mínimo de 6 caracteres">
       </label>
 
       <button id="auth-btn" class="primary">Entrar</button>
@@ -107,12 +98,7 @@
       </button>
 
       <!-- NOVO: RECUPERAR PALAVRA-PASSE -->
-
-      <button
-        id="forgot-password"
-        class="text-btn"
-        type="button"
-      >
+      <button id="forgot-password" type="button" class="text-btn">
         Esqueci-me da palavra-passe
       </button>
 
@@ -120,40 +106,28 @@
     </section>
 
     <!-- NOVO: PEDIR EMAIL DE RECUPERAÇÃO -->
-
     <section id="recovery-screen" class="panel auth hidden">
-      <div class="eyebrow">RECUPERAÇÃO DE CONTA</div>
+      <div class="eyebrow">RECUPERAR ACESSO</div>
 
-      <h2>Recuperar palavra-passe</h2>
+      <h2>Esqueceste-te da palavra-passe?</h2>
 
       <p class="muted">
         Introduz o email associado à tua conta.
-        Vamos enviar-te um link para criares uma nova palavra-passe.
+        Vamos enviar-te uma mensagem para poderes criar
+        uma nova palavra-passe.
       </p>
 
       <label>
-        Email
-        <input
-          id="recovery-email"
-          type="email"
-          autocomplete="email"
-          placeholder="tu@email.com"
-        >
+        Email da tua conta
+        <input id="recovery-email" type="email"
+          autocomplete="email" placeholder="tu@email.com">
       </label>
 
-      <button
-        id="send-recovery"
-        class="primary"
-        type="button"
-      >
+      <button id="send-recovery" type="button" class="primary">
         Enviar email de recuperação
       </button>
 
-      <button
-        id="back-to-login"
-        class="text-btn"
-        type="button"
-      >
+      <button id="back-to-login" type="button" class="text-btn">
         Voltar ao início de sessão
       </button>
 
@@ -161,7 +135,6 @@
     </section>
 
     <!-- NOVO: DEFINIR NOVA PALAVRA-PASSE -->
-
     <section id="reset-screen" class="panel auth hidden">
       <div class="eyebrow">NOVA PALAVRA-PASSE</div>
 
@@ -173,39 +146,26 @@
 
       <label>
         Nova palavra-passe
-        <input
-          id="new-password"
-          type="password"
+        <input id="new-password" type="password"
           autocomplete="new-password"
-          minlength="6"
-          placeholder="Mínimo de 6 caracteres"
-        >
+          placeholder="Mínimo de 6 caracteres">
       </label>
 
       <label>
-        Confirmar palavra-passe
-        <input
-          id="confirm-password"
-          type="password"
+        Confirmar nova palavra-passe
+        <input id="confirm-password" type="password"
           autocomplete="new-password"
-          minlength="6"
-          placeholder="Repete a nova palavra-passe"
-        >
+          placeholder="Repete a nova palavra-passe">
       </label>
 
-      <button
-        id="save-new-password"
-        class="primary"
-        type="button"
-      >
+      <button id="save-new-password" type="button" class="primary">
         Guardar nova palavra-passe
       </button>
 
       <p id="reset-message" class="error"></p>
     </section>
 
-    <!-- PAINEL PRINCIPAL -->
-
+    <!-- APLICAÇÃO PRINCIPAL -->
     <section id="app-screen" class="hidden">
 
       <div class="welcome-row">
@@ -213,10 +173,10 @@
           <div class="eyebrow">PAINEL FAMILIAR</div>
           <h2>Resumo do orçamento</h2>
         </div>
-
         <input id="month" type="month">
       </div>
 
+      <!-- RESUMO FINANCEIRO -->
       <div class="metrics">
 
         <article class="metric hero">
@@ -241,12 +201,10 @@
 
       </div>
 
+      <!-- RENDIMENTOS E DESPESAS -->
       <div class="columns">
 
-        <!-- RENDIMENTOS -->
-
         <section class="panel">
-
           <div class="section-head">
             <div>
               <div class="eyebrow">ENTRADAS</div>
@@ -264,13 +222,9 @@
             <span>Total familiar</span>
             <strong id="income-sum">0 €</strong>
           </div>
-
         </section>
 
-        <!-- DESPESAS -->
-
         <section class="panel">
-
           <div class="section-head">
             <div>
               <div class="eyebrow">SAÍDAS</div>
@@ -288,17 +242,14 @@
             <span>Total de despesas</span>
             <strong id="expense-sum">0 €</strong>
           </div>
-
         </section>
 
       </div>
 
       <!-- DISTRIBUIÇÃO DO DINHEIRO -->
-
       <section class="panel allocation">
 
         <div class="section-head">
-
           <div>
             <div class="eyebrow">PLANEAMENTO</div>
             <h3>Distribuição do dinheiro restante</h3>
@@ -313,7 +264,6 @@
               Manual
             </button>
           </div>
-
         </div>
 
         <p class="muted compact">
@@ -344,53 +294,37 @@
       </section>
 
       <footer>
-        Os valores são privados. Não partilhes a tua chave de serviço
-        Supabase. A aplicação utiliza apenas a chave pública (anon).
+        Os valores são privados.
+        Não partilhes a tua chave de serviço Supabase.
+        A aplicação utiliza apenas a chave pública.
       </footer>
 
     </section>
   </main>
 
   <!-- JANELA PARA ADICIONAR RENDIMENTOS E DESPESAS -->
-
   <dialog id="entry-dialog">
-
     <form method="dialog" id="entry-form">
 
       <div class="section-head">
         <h3 id="dialog-title">Novo registo</h3>
 
-        <button
-          class="icon-btn"
-          value="cancel"
-          aria-label="Fechar"
-        >
-          ×
-        </button>
+        <button class="icon-btn" value="cancel"
+          aria-label="Fechar">×</button>
       </div>
 
       <input type="hidden" id="entry-type">
 
       <label>
         Descrição
-        <input
-          id="entry-name"
-          required
-          maxlength="80"
-          placeholder="Ex.: Ordenado"
-        >
+        <input id="entry-name" required maxlength="80"
+          placeholder="Ex.: Ordenado">
       </label>
 
       <label>
         Valor (€)
-        <input
-          id="entry-amount"
-          type="number"
-          min="0"
-          step="0.01"
-          required
-          placeholder="0,00"
-        >
+        <input id="entry-amount" type="number"
+          min="0" step="0.01" required placeholder="0,00">
       </label>
 
       <label id="due-wrap" class="hidden">
@@ -403,13 +337,11 @@
       </button>
 
     </form>
-
   </dialog>
 
   <div id="toast" class="toast"></div>
 
-  <!-- FICHEIRO JAVASCRIPT -->
-
+  <!-- JAVASCRIPT DA APLICAÇÃO -->
   <script src="app.js"></script>
 
 </body>
