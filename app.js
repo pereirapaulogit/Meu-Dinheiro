@@ -1,7 +1,8 @@
 
 // ============================================
-// MEU DINHEIRO - APP.JS
-// Versão com recuperação de palavra-passe
+// MEU DINHEIRO — APP.JS
+// Supabase + autenticação + recuperação de password
+// Compatível com as tabelas portuguesas existentes
 // ============================================
 
 let supabaseClient = null;
@@ -10,20 +11,36 @@ let rowsIncome = [];
 let rowsExpense = [];
 let settings = {
   mode: "auto",
-  percentages: [30, 25, 25, 20],
+  percentages: [30, 25, 25, 20]
+};
+let editing = null;
+let authSubscription = null;
+let passwordRecoveryMode = false;
+
+// Nomes das tabelas e colunas existentes no Supabase
+const DB = {
+  incomes: "md_receitas",
+  expenses: "md_despesas",
+  settings: "md_definicoes",
+  user: "utilizador_id",
+  month: "mes",
+  name: "nome",
+  amount: "valor",
+  created: "criado_em",
+  holder: "titular",
+  paid: "paga",
+  due: "data_vencimento",
+  mode: "modo",
+  percentages: "percentagens",
+  updated: "atualizado_em"
 };
 
-let editing = null;
-let passwordRecoveryMode = false;
-let authSubscription = null;
+const $ = id => document.getElementById(id);
 
-const $ = (id) => document.getElementById(id);
-
-const money = (n) =>
-  (Number(n) || 0).toLocaleString("pt-PT", {
-    style: "currency",
-    currency: "EUR",
-  });
+const money = n => (Number(n) || 0).toLocaleString("pt-PT", {
+  style: "currency",
+  currency: "EUR"
+});
 
 const monthNow = () => {
   const d = new Date();
@@ -33,62 +50,38 @@ const monthNow = () => {
 function toast(msg) {
   $("toast").textContent = msg;
   $("toast").classList.add("show");
-  setTimeout(() => $("toast").classList.remove("show"), 3000);
+  setTimeout(() => $("toast").classList.remove("show"), 2800);
 }
 
 function show(id) {
-  if ($(id)) $(id).classList.remove("hidden");
+  const el = $(id);
+  if (el) el.classList.remove("hidden");
 }
 
 function hide(id) {
-  if ($(id)) $(id).classList.add("hidden");
+  const el = $(id);
+  if (el) el.classList.add("hidden");
 }
 
 function status(msg) {
-  if ($("sync-status")) $("sync-status").textContent = msg;
+  $("sync-status").textContent = msg;
 }
 
 function config() {
   return {
-    url: $("supabase-url").value.trim(),
-    key: $("supabase-key").value.trim(),
+    url: $("supabase-url").value.trim().replace(/\/+$/, ""),
+    key: $("supabase-key").value.trim()
   };
 }
 
-// ============================================
-// MOSTRAR ECRÃ DE RECUPERAÇÃO
-// ============================================
-
-function showRecoveryScreen() {
-  hide("auth-screen");
-  hide("setup-screen");
-  hide("app-screen");
-  hide("reset-screen");
-  show("recovery-screen");
-
-  if ($("recovery-message")) {
-    $("recovery-message").textContent = "";
-  }
-}
-
-// ============================================
-// MOSTRAR ECRÃ PARA DEFINIR NOVA PASSWORD
-// ============================================
-
-function showResetScreen() {
-  passwordRecoveryMode = true;
-
-  hide("setup-screen");
-  hide("auth-screen");
-  hide("recovery-screen");
-  hide("app-screen");
-
-  show("reset-screen");
-
-  if ($("reset-message")) {
-    $("reset-message").textContent =
-      "Introduz e confirma a tua nova palavra-passe.";
-  }
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
 }
 
 // ============================================
@@ -98,9 +91,23 @@ function showResetScreen() {
 async function connect() {
   const c = config();
 
+  $("setup-error").textContent = "";
+
   if (!c.url || !c.key) {
     $("setup-error").textContent =
       "Preenche o URL e a chave pública do teu projeto.";
+    return;
+  }
+
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(c.url)) {
+    $("setup-error").textContent =
+      "O URL deve ter o formato https://teu-projeto.supabase.co";
+    return;
+  }
+
+  if (!window.supabase) {
+    $("setup-error").textContent =
+      "A biblioteca Supabase não foi carregada. Atualiza a página e tenta novamente.";
     return;
   }
 
@@ -108,37 +115,41 @@ async function connect() {
     localStorage.setItem("md_url", c.url);
     localStorage.setItem("md_key", c.key);
 
-    supabaseClient = window.supabase.createClient(c.url, c.key);
-
-    // Detetar recuperação de palavra-passe
     if (authSubscription) {
       authSubscription.unsubscribe();
+      authSubscription = null;
     }
 
-    const { data: listener } =
-      supabaseClient.auth.onAuthStateChange((event, session) => {
-        if (event === "PASSWORD_RECOVERY") {
-          passwordRecoveryMode = true;
-          showResetScreen();
-        }
-
-        if (event === "SIGNED_OUT") {
-          user = null;
-        }
-      });
-
-    authSubscription = listener.subscription;
+    supabaseClient = window.supabase.createClient(c.url, c.key);
 
     const { data, error } = await supabaseClient.auth.getSession();
 
     if (error) throw error;
 
-    hide("setup-screen");
+    const listener = supabaseClient.auth.onAuthStateChange(
+      async (event, session) => {
+        if (event === "PASSWORD_RECOVERY") {
+          passwordRecoveryMode = true;
+          showResetScreen();
+          return;
+        }
 
-    if (passwordRecoveryMode) {
-      showResetScreen();
-      return;
-    }
+        if (event === "SIGNED_OUT") {
+          user = null;
+          hide("app-screen");
+          hide("logout-btn");
+          if (!passwordRecoveryMode) show("auth-screen");
+        }
+
+        if (event === "SIGNED_IN" && session && !passwordRecoveryMode) {
+          user = session.user;
+        }
+      }
+    );
+
+    authSubscription = listener.data.subscription;
+
+    hide("setup-screen");
 
     if (data.session) {
       user = data.session.user;
@@ -146,8 +157,10 @@ async function connect() {
     } else {
       show("auth-screen");
     }
+
   } catch (e) {
-    $("setup-error").textContent = "Erro de ligação: " + e.message;
+    $("setup-error").textContent =
+      "Não foi possível ligar: " + e.message;
   }
 }
 
@@ -159,25 +172,35 @@ function toggleAuth() {
   const signup = $("auth-title").dataset.signup !== "1";
 
   $("auth-title").dataset.signup = signup ? "1" : "0";
+  $("auth-title").textContent =
+    signup ? "Criar conta" : "Entrar na tua conta";
 
-  $("auth-title").textContent = signup
-    ? "Criar conta"
-    : "Entrar na tua conta";
+  $("auth-btn").textContent =
+    signup ? "Criar conta" : "Entrar";
 
-  $("auth-btn").textContent = signup ? "Criar conta" : "Entrar";
+  $("auth-toggle").textContent =
+    signup ? "Já tenho conta" : "Criar uma conta nova";
 
-  $("auth-toggle").textContent = signup
-    ? "Já tenho conta"
-    : "Criar uma conta nova";
+  $("password").autocomplete =
+    signup ? "new-password" : "current-password";
+
+  if ($("forgot-password")) {
+    $("forgot-password").classList.toggle("hidden", signup);
+  }
 }
 
 async function authAction() {
   const email = $("email").value.trim();
   const password = $("password").value;
-
   const signup = $("auth-title").dataset.signup === "1";
 
   $("auth-error").textContent = "";
+
+  if (!email || password.length < 6) {
+    $("auth-error").textContent =
+      "Introduz um email válido e uma palavra-passe com pelo menos 6 caracteres.";
+    return;
+  }
 
   try {
     const result = signup
@@ -194,14 +217,30 @@ async function authAction() {
 
     user = result.data.user;
     await enterApp();
+
   } catch (e) {
     $("auth-error").textContent = e.message;
   }
 }
 
 // ============================================
-// RECUPERAR PALAVRA-PASSE
+// RECUPERAÇÃO DA PALAVRA-PASSE
 // ============================================
+
+function showRecoveryScreen() {
+  $("recovery-message").textContent = "";
+  $("recovery-email").value = $("email").value.trim();
+
+  hide("auth-screen");
+  hide("reset-screen");
+  show("recovery-screen");
+}
+
+function backToLogin() {
+  hide("recovery-screen");
+  hide("reset-screen");
+  show("auth-screen");
+}
 
 async function sendRecoveryEmail() {
   const email = $("recovery-email").value.trim();
@@ -214,38 +253,36 @@ async function sendRecoveryEmail() {
     return;
   }
 
-  // A recuperação precisa de um endereço HTTP ou HTTPS.
-  if (
-    window.location.protocol !== "https:" &&
-    window.location.protocol !== "http:"
-  ) {
-    message.textContent =
-      "A aplicação precisa de estar publicada num endereço HTTPS para recuperar a palavra-passe.";
-    return;
-  }
-
   try {
-    const redirectUrl =
-      window.location.origin + window.location.pathname;
+    const url = localStorage.getItem("md_url");
 
     const { error } =
       await supabaseClient.auth.resetPasswordForEmail(email, {
-        redirectTo: redirectUrl,
+        redirectTo: url
+          ? window.location.origin + window.location.pathname
+          : window.location.href
       });
 
     if (error) throw error;
 
     message.textContent =
-      "Se o email estiver associado a uma conta, receberás uma mensagem com as instruções para redefinir a palavra-passe.";
+      "Pedido enviado! Verifica a tua caixa de email e também o spam.";
+
   } catch (e) {
     message.textContent =
       "Não foi possível enviar o email: " + e.message;
   }
 }
 
-// ============================================
-// GUARDAR NOVA PALAVRA-PASSE
-// ============================================
+function showResetScreen() {
+  hide("setup-screen");
+  hide("auth-screen");
+  hide("recovery-screen");
+  hide("app-screen");
+  show("reset-screen");
+
+  $("reset-message").textContent = "";
+}
 
 async function saveNewPassword() {
   const password = $("new-password").value;
@@ -254,14 +291,9 @@ async function saveNewPassword() {
 
   message.textContent = "";
 
-  if (!password || !confirmation) {
-    message.textContent = "Preenche os dois campos.";
-    return;
-  }
-
   if (password.length < 6) {
     message.textContent =
-      "A palavra-passe deve ter pelo menos 6 caracteres.";
+      "A nova palavra-passe deve ter pelo menos 6 caracteres.";
     return;
   }
 
@@ -272,40 +304,37 @@ async function saveNewPassword() {
   }
 
   try {
-    const { data, error } =
-      await supabaseClient.auth.updateUser({
-        password: password,
-      });
+    const { error } = await supabaseClient.auth.updateUser({
+      password: password
+    });
 
     if (error) throw error;
 
-    user = data.user;
+    passwordRecoveryMode = false;
 
     message.textContent =
-      "Palavra-passe atualizada com sucesso! A entrar na aplicação...";
-
-    passwordRecoveryMode = false;
+      "Palavra-passe alterada com sucesso. Já podes entrar na aplicação.";
 
     $("new-password").value = "";
     $("confirm-password").value = "";
 
-    await enterApp();
+    setTimeout(async () => {
+      hide("reset-screen");
 
-    toast("Palavra-passe atualizada com sucesso.");
+      const { data } = await supabaseClient.auth.getSession();
+
+      if (data.session) {
+        user = data.session.user;
+        await enterApp();
+      } else {
+        show("auth-screen");
+      }
+    }, 1800);
+
   } catch (e) {
     message.textContent =
-      "Erro ao atualizar a palavra-passe: " + e.message;
+      "Não foi possível alterar a palavra-passe: " + e.message;
   }
-}
-
-// ============================================
-// VOLTAR AO ECRÃ DE ENTRADA
-// ============================================
-
-function backToLogin() {
-  hide("recovery-screen");
-  hide("reset-screen");
-  show("auth-screen");
 }
 
 // ============================================
@@ -322,54 +351,97 @@ async function enterApp() {
 
   $("month").value = monthNow();
 
-  status("A sincronizar...");
+  status("A sincronizar…");
 
   await loadMonth();
 }
 
 // ============================================
-// CARREGAR DADOS
+// NORMALIZAÇÃO DOS DADOS
+// ============================================
+
+function normalizeIncome(row) {
+  return {
+    ...row,
+    user_id: row[DB.user],
+    month: row[DB.month],
+    name: row[DB.name],
+    amount: row[DB.amount],
+    holder: row[DB.holder] || "Meu",
+    created_at: row[DB.created]
+  };
+}
+
+function normalizeExpense(row) {
+  return {
+    ...row,
+    user_id: row[DB.user],
+    month: row[DB.month],
+    name: row[DB.name],
+    amount: row[DB.amount],
+    paid: row[DB.paid],
+    due_date: row[DB.due],
+    created_at: row[DB.created]
+  };
+}
+
+// ============================================
+// CARREGAR DADOS DO MÊS
 // ============================================
 
 async function loadMonth() {
-  if (!user) return;
+  if (!user || !supabaseClient) return;
 
   const m = $("month").value || monthNow();
 
+  status("A sincronizar…");
+
   try {
-    const [a, b, c] = await Promise.all([
+    const [
+      incomeResult,
+      expenseResult,
+      settingsResult
+    ] = await Promise.all([
       supabaseClient
-        .from("md_receitas")
+        .from(DB.incomes)
         .select("*")
-        .eq("utilizador_id", user.id)
-        .eq("mes", m)
-        .order("criado_em"),
+        .eq(DB.user, user.id)
+        .eq(DB.month, m)
+        .order(DB.created),
 
       supabaseClient
-        .from("md_despesas")
+        .from(DB.expenses)
         .select("*")
-        .eq("utilizador_id", user.id)
-        .eq("mes", m)
-        .order("criado_em"),
+        .eq(DB.user, user.id)
+        .eq(DB.month, m)
+        .order(DB.created),
 
       supabaseClient
-        .from("md_definicoes")
+        .from(DB.settings)
         .select("*")
-        .eq("utilizador_id", user.id)
-        .maybeSingle(),
+        .eq(DB.user, user.id)
+        .maybeSingle()
     ]);
 
-    for (const r of [a, b, c]) {
-      if (r.error) throw r.error;
+    for (const result of [
+      incomeResult,
+      expenseResult,
+      settingsResult
+    ]) {
+      if (result.error) throw result.error;
     }
 
-    rowsIncome = a.data || [];
-    rowsExpense = b.data || [];
+    rowsIncome = (incomeResult.data || []).map(normalizeIncome);
+    rowsExpense = (expenseResult.data || []).map(normalizeExpense);
 
-    if (c.data) {
+    if (settingsResult.data) {
       settings = {
-        mode: c.data.modo || "auto",
-        percentages: c.data.percentagens || [30, 25, 25, 20],
+        mode: settingsResult.data[DB.mode] || "auto",
+        percentages: Array.isArray(
+          settingsResult.data[DB.percentages]
+        )
+          ? settingsResult.data[DB.percentages].map(Number)
+          : [30, 25, 25, 20]
       };
     }
 
@@ -377,15 +449,8 @@ async function loadMonth() {
     status("Sincronizado");
 
   } catch (e) {
-    console.error("ERRO SUPABASE:", e);
-
-    const detalhe = e?.message || String(e);
-
-    status("Erro: " + detalhe);
-
-    alert("ERRO AO SINCRONIZAR:\n\n" + detalhe);
-
-    toast("Erro ao sincronizar: " + detalhe);
+    toast("Erro ao carregar: " + e.message);
+    status("Erro de sincronização");
   }
 }
 
@@ -395,27 +460,27 @@ async function loadMonth() {
 
 function totals() {
   const income = rowsIncome.reduce(
-    (s, x) => s + Number(x.valor || 0), 0
+    (s, x) => s + Number(x.amount || 0), 0
   );
 
   const expenses = rowsExpense.reduce(
-    (s, x) => s + Number(x.valor || 0), 0
+    (s, x) => s + Number(x.amount || 0), 0
   );
 
   const paid = rowsExpense
-    .filter((x) => x.paga)
-    .reduce((s, x) => s + Number(x.valor || 0), 0);
+    .filter(x => x.paid)
+    .reduce((s, x) => s + Number(x.amount || 0), 0);
 
   return {
     income,
     expenses,
     paid,
-    remaining: income - expenses,
+    remaining: income - expenses
   };
 }
 
 // ============================================
-// RENDERIZAÇÃO
+// APRESENTAÇÃO DOS DADOS
 // ============================================
 
 function render() {
@@ -429,100 +494,85 @@ function render() {
     money(t.expenses - t.paid) + " por pagar";
 
   $("available").textContent = money(t.remaining);
-
   $("income-sum").textContent = money(t.income);
   $("expense-sum").textContent = money(t.expenses);
 
-  $("income-list").innerHTML =
-    rowsIncome
-      .map(
-        (x) => `
-          <div class="entry">
-            <input aria-label="Descrição do rendimento"
-              data-kind="income"
-              data-id="${x.id}"
-              data-field="nome"
-              value="${esc(x.nome)}">
+  $("income-list").innerHTML = rowsIncome.map(x => `
+    <div class="entry">
+      <div class="muted">${esc(x.holder || "Meu")}</div>
 
-            <span>${esc(x.titular || "Outros")}</span>
+      <input
+        aria-label="Descrição do rendimento"
+        data-kind="income"
+        data-id="${x.id}"
+        data-field="name"
+        value="${esc(x.name)}">
 
-            <input class="amount"
-              type="number" min="0" step=".01"
-              data-kind="income"
-              data-id="${x.id}"
-              data-field="valor"
-              value="${x.valor}">
+      <input
+        class="amount"
+        aria-label="Valor"
+        type="number"
+        min="0"
+        step="0.01"
+        data-kind="income"
+        data-id="${x.id}"
+        data-field="amount"
+        value="${Number(x.amount)}">
 
-            <button data-delete="income"
-              data-id="${x.id}">×</button>
-          </div>
-        `
-      )
-      .join("") ||
+      <button
+        type="button"
+        data-delete="income"
+        data-id="${x.id}"
+        aria-label="Apagar">×</button>
+    </div>
+  `).join("") ||
     '<p class="muted">Ainda não adicionaste rendimentos.</p>';
 
-  $("expense-list").innerHTML =
-    rowsExpense
-      .map(
-        (x) => `
-          <div class="entry">
-            <input aria-label="Descrição da despesa"
-              data-kind="expense"
-              data-id="${x.id}"
-              data-field="nome"
-              value="${esc(x.nome)}">
+  $("expense-list").innerHTML = rowsExpense.map(x => `
+    <div class="entry">
+      <input
+        aria-label="Descrição da despesa"
+        data-kind="expense"
+        data-id="${x.id}"
+        data-field="name"
+        value="${esc(x.name)}">
 
-            <input class="amount"
-              type="number" min="0" step=".01"
-              data-kind="expense"
-              data-id="${x.id}"
-              data-field="valor"
-              value="${x.valor}">
+      <input
+        class="amount"
+        aria-label="Valor"
+        type="number"
+        min="0"
+        step="0.01"
+        data-kind="expense"
+        data-id="${x.id}"
+        data-field="amount"
+        value="${Number(x.amount)}">
 
-            <button data-delete="expense"
-              data-id="${x.id}">×</button>
+      <button
+        type="button"
+        data-delete="expense"
+        data-id="${x.id}"
+        aria-label="Apagar">×</button>
 
-            <label class="paid-toggle">
-              <input type="checkbox"
-                data-paid="${x.id}"
-                ${x.paga ? "checked" : ""}>
+      <label class="paid-toggle">
+        <input
+          type="checkbox"
+          data-paid="${x.id}"
+          ${x.paid ? "checked" : ""}>
 
-              ${x.paga ? "Paga" : "Por pagar"}
+        ${x.paid ? "Paga" : "Por pagar"}
 
-              ${
-                x.data_vencimento
-                  ? "· Vence " +
-                    new Date(
-                      x.data_vencimento + "T12:00:00"
-                    ).toLocaleDateString("pt-PT")
-                  : ""
-              }
-            </label>
-          </div>
-        `
-      )
-      .join("") ||
+        ${x.due_date
+          ? "· Vence " +
+            new Date(x.due_date + "T12:00:00")
+              .toLocaleDateString("pt-PT")
+          : ""}
+      </label>
+    </div>
+  `).join("") ||
     '<p class="muted">Ainda não adicionaste despesas.</p>';
 
   renderAllocation();
-}
-
-// ============================================
-// SEGURANÇA DE TEXTO
-// ============================================
-
-function esc(s) {
-  return String(s ?? "").replace(
-    /[&<>"']/g,
-    (c) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      }[c])
-  );
 }
 
 // ============================================
@@ -532,16 +582,15 @@ function esc(s) {
 function renderAllocation() {
   const t = totals();
 
-  const p =
-    settings.mode === "auto"
-      ? [30, 25, 25, 20]
-      : settings.percentages;
+  const p = settings.mode === "auto"
+    ? [30, 25, 25, 20]
+    : settings.percentages;
 
   const names = [
     "Poupança",
     "Investimentos",
     "Fundo de emergência",
-    "Dinheiro livre",
+    "Dinheiro livre"
   ];
 
   const sum = p.reduce(
@@ -549,111 +598,160 @@ function renderAllocation() {
   );
 
   $("auto-mode").classList.toggle(
-    "selected", settings.mode === "auto"
+    "selected",
+    settings.mode === "auto"
   );
 
   $("manual-mode").classList.toggle(
-    "selected", settings.mode === "manual"
+    "selected",
+    settings.mode === "manual"
   );
 
-  $("allocation-list").innerHTML = names
-    .map(
-      (n, i) => `
-        <div class="allocation-row">
-          <label>
-            ${n}
-            <strong>
-              ${money((Math.max(0, t.remaining) * p[i]) / 100)}
-            </strong>
-          </label>
+  $("allocation-list").innerHTML = names.map((name, i) => `
+    <div class="allocation-row">
+      <label>
+        ${name}
+        <strong>
+          ${money(Math.max(0, t.remaining) * p[i] / 100)}
+        </strong>
+      </label>
 
-          ${
-            settings.mode === "manual"
-              ? `<input type="number" min="0" max="100"
-                   data-pct="${i}" value="${p[i]}">`
-              : `<strong>${p[i]}%</strong>`
-          }
+      ${settings.mode === "manual"
+        ? `<input
+             type="number"
+             min="0"
+             max="100"
+             step="1"
+             data-pct="${i}"
+             value="${p[i]}">`
+        : `<strong style="text-align:right">${p[i]}%</strong>`}
 
-          <div class="sub">
-            <i style="width:${Math.max(0, Math.min(100, p[i]))}%"></i>
-          </div>
-        </div>
-      `
-    )
-    .join("");
+      <div class="sub">
+        <i style="width:${Math.max(0, Math.min(100, p[i]))}%"></i>
+      </div>
+    </div>
+  `).join("");
 
   $("allocation-total").textContent = sum + "%";
 
   $("allocation-total").style.color =
     sum === 100 ? "#b8f36b" : "#ff9b9b";
 
-  $("unallocated").textContent = money(
-    (Math.max(0, t.remaining) * (100 - sum)) / 100
-  );
+  $("unallocated").textContent =
+    money(Math.max(0, t.remaining) * (100 - sum) / 100);
 
   $("allocation-warning").textContent =
     t.remaining < 0
-      ? "As despesas excedem os rendimentos."
+      ? "As despesas excedem os rendimentos. Não há saldo para distribuir."
       : sum === 100
-      ? "O saldo disponível está totalmente distribuído."
-      : sum < 100
-      ? "Ainda existe uma parte do saldo por atribuir."
-      : "A distribuição ultrapassa o saldo disponível.";
+        ? "O saldo disponível está totalmente distribuído."
+        : sum < 100
+          ? "Ainda existe uma parte do saldo por atribuir."
+          : "A distribuição ultrapassa o saldo disponível.";
 }
 
 // ============================================
-// ADICIONAR RENDIMENTOS E DESPESAS
+// TITULAR DO RENDIMENTO
 // ============================================
 
-async function addEntry(type, name, amount, due, titular) {
-  const table =
-    type === "income" ? "md_receitas" : "md_despesas";
+function ensureHolderField() {
+  if ($("entry-holder")) return;
+
+  const nameInput = $("entry-name");
+
+  const wrap = document.createElement("label");
+  wrap.id = "holder-wrap";
+
+  wrap.innerHTML = `
+    Titular do rendimento
+    <select id="entry-holder" name="titular">
+      <option value="Meu">Meu</option>
+      <option value="Companheira">Companheira</option>
+      <option value="Outros">Outros</option>
+    </select>
+  `;
+
+  nameInput.parentElement.insertAdjacentElement(
+    "afterend",
+    wrap
+  );
+}
+
+// ============================================
+// ADICIONAR RECEITAS E DESPESAS
+// ============================================
+
+async function addEntry(type, name, amount, due) {
+  if (!user) return;
+
+  const numericAmount = Number(amount);
+
+  if (
+    !name.trim() ||
+    !Number.isFinite(numericAmount) ||
+    numericAmount < 0
+  ) {
+    toast("Confirma a descrição e o valor.");
+    return;
+  }
 
   const payload = {
-    utilizador_id: user.id,
-    mes: $("month").value,
-    nome: name,
-    valor: Number(amount),
+    [DB.user]: user.id,
+    [DB.month]: $("month").value || monthNow(),
+    [DB.name]: name.trim(),
+    [DB.amount]: numericAmount
   };
 
   if (type === "income") {
-    payload.titular = titular || "Outros";
+    payload[DB.holder] =
+      $("entry-holder")?.value || "Meu";
   } else {
-    payload.paga = false;
-    payload.data_vencimento = due || null;
+    payload[DB.paid] = false;
+    payload[DB.due] = due || null;
   }
 
-  const { error } =
-    await supabaseClient.from(table).insert(payload);
+  const table = type === "income"
+    ? DB.incomes
+    : DB.expenses;
+
+  const { error } = await supabaseClient
+    .from(table)
+    .insert(payload);
 
   if (error) {
-    toast(error.message);
+    toast("Não foi possível guardar: " + error.message);
   } else {
-    toast("Registo adicionado.");
     await loadMonth();
   }
 }
 
 // ============================================
-// EDITAR REGISTOS
+// ATUALIZAR REGISTOS
 // ============================================
 
 async function updateEntry(type, id, field, value) {
-  const table =
-    type === "income" ? "md_receitas" : "md_despesas";
+  const table = type === "income"
+    ? DB.incomes
+    : DB.expenses;
+
+  const column = field === "name"
+    ? DB.name
+    : DB.amount;
 
   const patch = {
-    [field]: field === "valor" ? Number(value) : value,
+    [column]: field === "amount"
+      ? Number(value)
+      : value
   };
 
   const { error } = await supabaseClient
     .from(table)
     .update(patch)
     .eq("id", id)
-    .eq("utilizador_id", user.id);
+    .eq(DB.user, user.id);
 
   if (error) {
-    toast(error.message);
+    toast("Não foi possível atualizar: " + error.message);
   } else {
     await loadMonth();
   }
@@ -664,21 +762,19 @@ async function updateEntry(type, id, field, value) {
 // ============================================
 
 async function deleteEntry(type, id) {
-  const table =
-    type === "income" ? "md_receitas" : "md_despesas";
-
-  if (!confirm("Queres mesmo apagar este registo?")) return;
+  const table = type === "income"
+    ? DB.incomes
+    : DB.expenses;
 
   const { error } = await supabaseClient
     .from(table)
     .delete()
     .eq("id", id)
-    .eq("utilizador_id", user.id);
+    .eq(DB.user, user.id);
 
   if (error) {
-    toast(error.message);
+    toast("Não foi possível apagar: " + error.message);
   } else {
-    toast("Registo apagado.");
     await loadMonth();
   }
 }
@@ -688,32 +784,32 @@ async function deleteEntry(type, id) {
 // ============================================
 
 async function saveSettings() {
-  const p =
-    settings.mode === "auto"
-      ? [30, 25, 25, 20]
-      : settings.percentages;
+  const p = settings.mode === "auto"
+    ? [30, 25, 25, 20]
+    : settings.percentages;
+
+  const payload = {
+    [DB.user]: user.id,
+    [DB.mode]: settings.mode,
+    [DB.percentages]: p,
+    [DB.updated]: new Date().toISOString()
+  };
 
   const { error } = await supabaseClient
-    .from("md_definicoes")
-    .upsert(
-      {
-        utilizador_id: user.id,
-        modo: settings.mode,
-        percentagens: p,
-        atualizado_em: new Date().toISOString(),
-      },
-      { onConflict: "utilizador_id" }
-    );
+    .from(DB.settings)
+    .upsert(payload, {
+      onConflict: DB.user
+    });
 
   if (error) {
-    toast(error.message);
+    toast("Não foi possível guardar: " + error.message);
   } else {
-    toast("Distribuição guardada e sincronizada.");
+    toast("Distribuição guardada e sincronizada");
   }
 }
 
 // ============================================
-// DIÁLOGOS
+// JANELA DE NOVO REGISTO
 // ============================================
 
 function openDialog(type) {
@@ -733,89 +829,37 @@ function openDialog(type) {
   $("entry-due").value = "";
 
   $("due-wrap").classList.toggle(
-    "hidden", type !== "expense"
+    "hidden",
+    type !== "expense"
   );
 
-  let owner = $("entry-owner");
+  ensureHolderField();
 
-  if (!owner) {
-    owner = document.createElement("select");
-    owner.id = "entry-owner";
+  $("holder-wrap").classList.toggle(
+    "hidden",
+    type !== "income"
+  );
 
-    owner.innerHTML = `
-      <option value="Paulo">Paulo</option>
-      <option value="Companheira">Companheira</option>
-      <option value="Outros">Outros</option>
-    `;
-
-    const label = document.createElement("label");
-    label.textContent = "Titular do rendimento";
-    label.id = "owner-label";
-
-    $("entry-name").parentElement.insertBefore(
-      label, $("entry-name")
-    );
-
-    $("entry-name").parentElement.insertBefore(
-      owner, $("entry-name")
-    );
+  if (type === "income") {
+    $("entry-holder").value = "Meu";
   }
-
-  owner.classList.toggle("hidden", type !== "income");
-  $("owner-label").classList.toggle(
-    "hidden", type !== "income"
-  );
-
-  owner.value = "Paulo";
 
   $("entry-dialog").showModal();
 }
 
 // ============================================
-// EVENTOS
+// EVENTOS DOS BOTÕES
 // ============================================
 
 $("connect-btn").onclick = connect;
 $("auth-btn").onclick = authAction;
 $("auth-toggle").onclick = toggleAuth;
 
-$("add-income").onclick = () => openDialog("income");
-$("add-expense").onclick = () => openDialog("expense");
+$("add-income").onclick =
+  () => openDialog("income");
 
-// Recuperação da palavra-passe
-if ($("forgot-password")) {
-  $("forgot-password").onclick = showRecoveryScreen;
-}
-
-if ($("send-recovery")) {
-  $("send-recovery").onclick = sendRecoveryEmail;
-}
-
-if ($("back-to-login")) {
-  $("back-to-login").onclick = backToLogin;
-}
-
-if ($("save-new-password")) {
-  $("save-new-password").onclick = saveNewPassword;
-}
-
-$("entry-form").addEventListener("submit", async (e) => {
-  if (e.submitter?.value === "cancel") return;
-
-  e.preventDefault();
-
-  const titular = $("entry-owner")?.value || "Outros";
-
-  await addEntry(
-    editing,
-    $("entry-name").value,
-    $("entry-amount").value,
-    $("entry-due").value,
-    titular
-  );
-
-  $("entry-dialog").close();
-});
+$("add-expense").onclick =
+  () => openDialog("expense");
 
 $("month").onchange = loadMonth;
 
@@ -832,6 +876,47 @@ $("manual-mode").onclick = () => {
 $("save-settings").onclick = saveSettings;
 
 // ============================================
+// EVENTOS DA RECUPERAÇÃO DA PASSWORD
+// ============================================
+
+if ($("forgot-password")) {
+  $("forgot-password").onclick = showRecoveryScreen;
+}
+
+if ($("send-recovery")) {
+  $("send-recovery").onclick = sendRecoveryEmail;
+}
+
+if ($("back-to-login")) {
+  $("back-to-login").onclick = backToLogin;
+}
+
+if ($("save-new-password")) {
+  $("save-new-password").onclick = saveNewPassword;
+}
+
+// ============================================
+// GUARDAR NOVO REGISTO
+// ============================================
+
+$("entry-form").addEventListener("submit", async e => {
+  if (e.submitter && e.submitter.value === "cancel") {
+    return;
+  }
+
+  e.preventDefault();
+
+  await addEntry(
+    editing,
+    $("entry-name").value,
+    $("entry-amount").value,
+    $("entry-due").value
+  );
+
+  $("entry-dialog").close();
+});
+
+// ============================================
 // TERMINAR SESSÃO
 // ============================================
 
@@ -842,35 +927,106 @@ $("logout-btn").onclick = async () => {
 
   hide("app-screen");
   hide("logout-btn");
+
   show("auth-screen");
 
   status("Sessão terminada");
 };
 
 // ============================================
-// ALTERAÇÕES E PAGAMENTOS
+// ALTERAÇÕES DE RECEITAS, DESPESAS E PERCENTAGENS
 // ============================================
 
-document.addEventListener("change", async (e) => {
+document.addEventListener("change", async e => {
   const el = e.target;
 
   if (el.dataset.kind) {
+    if (
+      el.dataset.field === "amount" &&
+      Number(el.value) < 0
+    ) {
+      toast("O valor não pode ser negativo.");
+      await loadMonth();
+      return;
+    }
+
     await updateEntry(
       el.dataset.kind,
       el.dataset.id,
       el.dataset.field,
       el.value
     );
+
     return;
   }
 
   if (el.dataset.paid) {
     const { error } = await supabaseClient
-      .from("md_despesas")
-      .update({ paga: el.checked })
+      .from(DB.expenses)
+      .update({
+        [DB.paid]: el.checked
+      })
       .eq("id", el.dataset.paid)
-      .eq("utilizador_id", user.id);
+      .eq(DB.user, user.id);
 
     if (error) {
-      toast(error.message);
-    } el
+      toast("Não foi possível atualizar: " + error.message);
+    } else {
+      await loadMonth();
+    }
+
+    return;
+  }
+
+  if (el.dataset.pct !== undefined) {
+    const i = Number(el.dataset.pct);
+
+    const v = Math.max(
+      0,
+      Math.min(100, Number(el.value) || 0)
+    );
+
+    settings.percentages =
+      settings.percentages.map((x, j) =>
+        i === j ? v : x
+      );
+
+    renderAllocation();
+  }
+});
+
+// ============================================
+// EVENTO DE APAGAR
+// ============================================
+
+document.addEventListener("click", e => {
+  const button = e.target.closest("[data-delete]");
+
+  if (button) {
+    deleteEntry(
+      button.dataset.delete,
+      button.dataset.id
+    );
+  }
+});
+
+// ============================================
+// INICIALIZAÇÃO
+// ============================================
+
+(function init() {
+  const url = localStorage.getItem("md_url");
+  const key = localStorage.getItem("md_key");
+
+  if (url) {
+    $("supabase-url").value = url;
+  }
+
+  if (key) {
+    $("supabase-key").value = key;
+  }
+
+  if (url && key) {
+    connect();
+  }
+})();
