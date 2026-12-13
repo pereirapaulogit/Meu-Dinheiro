@@ -201,6 +201,30 @@
 
       </div>
 
+      <!-- FUNDO DE EMERGÊNCIA -->
+      <section class="panel emergency-panel">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">SEGURANÇA FINANCEIRA</div>
+            <h3>Fundo de emergência</h3>
+          </div>
+          <strong id="emergency-target">0 €</strong>
+        </div>
+        <p class="muted compact">Meta calculada apenas com as despesas que classificares como essenciais.</p>
+        <div class="emergency-grid">
+          <div><span>Despesas essenciais do mês</span><strong id="essential-monthly">0 €</strong></div>
+          <label>Meta em meses
+            <select id="emergency-months"><option value="3">3 meses</option><option value="4">4 meses</option><option value="5">5 meses</option><option value="6" selected>6 meses</option></select>
+          </label>
+          <label>Valor já guardado (€)
+            <input id="emergency-current" type="number" min="0" step="0.01" value="0">
+          </label>
+        </div>
+        <div class="emergency-track"><i id="emergency-progress-bar"></i></div>
+        <p id="emergency-progress" class="muted compact">Classifica as despesas essenciais para calcular a meta.</p>
+        <button id="save-emergency" class="primary slim">Guardar fundo de emergência</button>
+      </section>
+
       <!-- RENDIMENTOS E DESPESAS -->
       <div class="columns">
 
@@ -330,6 +354,14 @@
       <label id="due-wrap" class="hidden">
         Data de vencimento
         <input id="entry-due" type="date">
+      </label>
+
+      <label id="essential-wrap" class="hidden">
+        Tipo de despesa
+        <select id="entry-essential">
+          <option value="true" selected>Essencial</option>
+          <option value="false">Não essencial</option>
+        </select>
       </label>
 
       <button id="entry-save" class="primary" value="default">
