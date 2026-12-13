@@ -1,7 +1,7 @@
 
 // ============================================
 // MEU DINHEIRO — APP.JS
-// https://pereirapaulogit.github.io/Meu-Dinheiro/ + autenticação + recuperação de password
+// Supabase + autenticação + recuperação de password
 // Compatível com as tabelas portuguesas existentes
 // ============================================
 
@@ -691,10 +691,13 @@ function renderInvestmentRecommendation() {
     historyIncome.some(x => x.month === m) || historyExpense.some(x => x.month === m)
   );
   const divisor = monthsWithData.length;
-  const incomeSum = historyIncome.reduce((sum, x) => sum + Number(x.amount || 0), 0);
-  const expenseSum = historyExpense.reduce((sum, x) => sum + Number(x.amount || 0), 0);
+  // Considera apenas os três meses do período selecionado.
+  const periodIncome = historyIncome.filter(x => months.includes(x.month));
+  const periodExpense = historyExpense.filter(x => months.includes(x.month));
+  const incomeSum = periodIncome.reduce((sum, x) => sum + Number(x.amount || 0), 0);
+  const expenseSum = periodExpense.reduce((sum, x) => sum + Number(x.amount || 0), 0);
   // Para segurança, despesas por classificar também contam como essenciais.
-  const essentialSum = historyExpense
+  const essentialSum = periodExpense
     .filter(x => x.essential !== false)
     .reduce((sum, x) => sum + Number(x.amount || 0), 0);
 
@@ -708,6 +711,7 @@ function renderInvestmentRecommendation() {
 
   let recommendation = 0;
   let reserve = Math.max(0, averageSurplus) * 0.20;
+  let monthlyEmergency = 0;
   let message = "";
   let detail = "";
 
@@ -719,17 +723,27 @@ function renderInvestmentRecommendation() {
     detail = "A média das despesas é igual ou superior à média dos rendimentos. Primeiro é importante recuperar margem no orçamento.";
   } else if (fundGap > 0) {
     message = "Recomendação atual: 0 € por mês para investimentos.";
-    const monthlyEmergency = Math.min(averageSurplus * 0.50, fundGap / 12);
-    detail = `O fundo de emergência ainda não atingiu a meta. Como orientação, direciona até ${money(monthlyEmergency)} por mês para o fundo e mantém o restante como margem de segurança. A recomendação de investimento fica suspensa até completar o fundo.`;
+    monthlyEmergency = Math.min(averageSurplus * 0.50, fundGap / 12);
+    const monthsToTarget = monthlyEmergency > 0 ? Math.ceil(fundGap / monthlyEmergency) : 0;
+    detail = `O fundo é calculado com base na média de despesas essenciais dos últimos ${divisor} meses (${money(averageEssential)} por mês), multiplicada por ${Number(settings.emergencyFundMonths || 6)} meses. Meta: ${money(target)}. Já guardado: ${money(currentFund)}. Faltam ${money(fundGap)}. Como orientação prudente, poderás reservar até ${money(monthlyEmergency)} por mês; mantendo esse ritmo, atingirias a meta em cerca de ${monthsToTarget} meses. Enquanto a meta não estiver completa, a recomendação para investimentos mantém-se em 0 €. Esta é uma estimativa, não uma obrigação.`;
   } else {
     recommendation = Math.max(0, (averageSurplus - reserve) * 0.50);
     message = `Investimento mensal recomendado: ${money(recommendation)}.`;
-    detail = `Cálculo conservador: média mensal disponível de ${money(averageSurplus)}, reserva de segurança de ${money(reserve)} e metade do valor restante como limite de investimento. Não é uma ordem para investir.`;
+    detail = `Meta do fundo: ${money(target)} (${Number(settings.emergencyFundMonths || 6)} meses de despesas essenciais médias). Já guardado: ${money(currentFund)}. Meta atingida: não falta valor para completar o fundo. Cálculo conservador do investimento: saldo médio mensal de ${money(averageSurplus)}, reserva de segurança de ${money(reserve)} e metade do valor restante como limite. Não é uma ordem para investir.`;
   }
 
   $("investment-recommended").textContent = money(recommendation);
   $("investment-summary").textContent = message;
   $("investment-detail").textContent = detail;
+  $("investment-fund-target").textContent = money(target);
+  $("investment-fund-current").textContent = money(currentFund);
+  $("investment-fund-gap").textContent = money(fundGap);
+  $("investment-monthly-emergency").textContent = money(monthlyEmergency);
+  $("investment-fund-time").textContent = fundGap <= 0
+    ? "Meta atingida"
+    : monthlyEmergency > 0
+      ? `Cerca de ${Math.ceil(fundGap / monthlyEmergency)} meses`
+      : "A calcular após haver saldo disponível";
   $("investment-average-income").textContent = money(averageIncome);
   $("investment-average-expenses").textContent = money(averageExpenses);
   $("investment-average-surplus").textContent = money(averageSurplus);
