@@ -1,0 +1,55 @@
+MEU DINHEIRO — PRIMEIRA ESTRUTURA WEB
+=====================================
+
+O que já está preparado
+- Interface adaptável a telemóvel e computador.
+- Registo de vários rendimentos por mês.
+- Registo de despesas, data de vencimento e estado paga/por pagar.
+- Cálculo do rendimento familiar e saldo depois das despesas.
+- Distribuição automática ou manual por percentagens.
+- Autenticação por email e palavra-passe.
+- Base de dados Supabase com políticas RLS para separar os dados por utilizador.
+
+IMPORTANTE
+Esta é uma primeira versão técnica. Ainda não é um serviço publicado na internet.
+Para sincronizar dispositivos, tens de ligar a aplicação ao teu próprio projeto Supabase
+e alojar os ficheiros num serviço de hosting estático.
+
+PASSO 1 — CRIAR O SUPABASE
+1. Vai a https://supabase.com/ e cria uma conta.
+2. Cria um projeto novo (guarda a palavra-passe da base de dados num local seguro).
+3. Abre Project Settings > API.
+4. Copia o Project URL e a chave anon/public (não uses a service_role key).
+
+PASSO 2 — CRIAR AS TABELAS
+1. No painel Supabase, abre SQL Editor.
+2. Abre o ficheiro supabase-schema.sql desta pasta.
+3. Copia o conteúdo e executa-o no SQL Editor.
+
+PASSO 3 — ABRIR A APLICAÇÃO
+Para testar localmente, serve esta pasta através de um servidor local (por exemplo,
+a extensão Live Server do Visual Studio Code). Não abras simplesmente o HTML por
+file://, porque os módulos e a autenticação podem não funcionar como esperado.
+Abre index.html através do endereço local do servidor.
+No primeiro ecrã, cola o Project URL e a chave anon/public.
+
+PASSO 4 — PUBLICAR PARA USAR EM VÁRIOS DISPOSITIVOS
+Publica os ficheiros desta pasta num hosting HTTPS, por exemplo Netlify, Vercel
+ou Cloudflare Pages. Depois abre o URL publicado no telemóvel e computador.
+No Supabase, configura Authentication > URL Configuration com o URL do site publicado
+e adiciona-o aos Redirect URLs permitidos.
+
+SEGURANÇA
+- Nunca coloques a chave service_role no browser.
+- A chave anon/public pode ser usada no browser com RLS corretamente ativado.
+- Ativa confirmação de email no Supabase se quiseres.
+- Não uses dados bancários reais sensíveis nesta versão inicial.
+- Faz cópias de segurança periódicas da base de dados.
+
+LIMITAÇÕES DESTA VERSÃO
+- O orçamento mensal é selecionado por mês; rendimentos e despesas são guardados por mês.
+- A distribuição automática usa percentagens de referência fixas (30/25/25/20).
+- As percentagens manuais são guardadas na conta, mas a interface ainda é uma base inicial.
+- Não há ligação bancária, importação de movimentos, notificações ou gestão de investimentos reais.
+- Os rendimentos/despesas são pessoais da conta que iniciou sessão. Para partilhar com a companheira,
+  será necessário acrescentar uma estrutura de agregado familiar e permissões partilhadas.
