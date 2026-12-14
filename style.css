@@ -112,3 +112,9 @@
 .goal-complete{background:#294333;color:#c5ff83}
 .goal-delete{background:#482b35;color:#ffc2c2}
 @media(max-width:600px){.goal-form{grid-template-columns:1fr}.goal-form button{max-width:none}.goal-values{align-items:flex-start;flex-direction:column}.goal-actions label{flex-basis:100%}}
+
+
+/* Objetivos e distribuicao em cartoes compactos no ecra inicial */
+.savings-goals-panel,.allocation{padding:0;overflow:hidden}
+.savings-goals-panel>.compact-card-summary,.allocation>.compact-card-summary{min-height:112px}
+.savings-goals-panel .collapsible-content,.allocation .collapsible-content{padding:18px}
