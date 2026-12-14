@@ -1398,6 +1398,22 @@ async function searchInvestmentMarket(query) {
     } catch (error) { lastError = error; }
   }
 
+  // Fallback verificado para o Vanguard S&P 500 UCITS ETF (VUAA).
+  // A API ETF Market nem sempre devolve este instrumento pela pesquisa por ticker.
+  if (/\\bvuaa\\b|ie00bfmxxd54|vanguard.*s.?p.?500|s.?p.?500.*vanguard/i.test(cleanQuery)) {
+    const vuaa = {
+      name: "Vanguard S&P 500 UCITS ETF (USD) Accumulating",
+      isin: "IE00BFMXXD54",
+      ticker: "VUAA",
+      exchange: "Deutsche Börse (EUR)",
+      currency: "EUR",
+      issuer: "Vanguard",
+      dataDate: "",
+      sourceUrl: "https://www.nl.vanguard/professional/product/etf/equity/9694/vanguard-sp-500-ucits-etf-usd-accumulating"
+    };
+    found.set(vuaa.isin, vuaa);
+  }
+
   if (!found.size && lastError) throw lastError;
   return [...found.values()].slice(0, 15);
 }
