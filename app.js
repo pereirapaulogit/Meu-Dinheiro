@@ -14,6 +14,7 @@ let historyIncome = [];
 let historyExpense = [];
 let knownIncomeHolders = [];
 let savingsGoals = [];
+let investmentSearchResults = [];
 let chartIncome = [];
 let chartExpense = [];
 let settings = {
@@ -397,6 +398,7 @@ async function enterApp() {
   try {
     await ensureHousehold();
     await loadMonth();
+    await refreshInvestments();
   } catch (e) {
     hide("app-screen");
     toast("Não foi possível preparar o agregado familiar: " + e.message);
@@ -1300,6 +1302,137 @@ function openDialog(type) {
 
   $("entry-dialog").showModal();
 }
+
+
+/* ============================================
+   PESQUISA E CARTEIRA DE INVESTIMENTOS
+   Pesquisa de ETFs europeus via ETF Market.
+   ============================================ */
+async function searchInvestmentMarket(query) {
+  const response = await fetch("https://etf.market/v1/search?q=" + encodeURIComponent(query), {
+    headers: { "Accept": "application/json" }
+  });
+  if (!response.ok) throw new Error("A fonte de mercado respondeu com o erro " + response.status + ".");
+  const payload = await response.json();
+  const results = Array.isArray(payload) ? payload :
+    (payload.results || payload.etfs || payload.data?.results || payload.data || []);
+  if (!Array.isArray(results)) return [];
+  return results.slice(0, 15).map(item => {
+    const facts = Array.isArray(item.facts) ? Object.fromEntries(item.facts.map(f => [f.key, f.value])) : {};
+    const listing = item.listing || {};
+    return {
+      name: item.name || facts.name || item.fund_name || item.title || "ETF sem nome",
+      isin: item.isin || facts.isin || "",
+      ticker: item.ticker || item.symbol || listing.ticker || "",
+      exchange: item.exchange || listing.exchange || "",
+      currency: item.currency || facts.currency || listing.currency || "EUR",
+      issuer: item.issuer || facts.issuer || "",
+      dataDate: item.dataDate || item.data_as_of || "",
+      sourceUrl: item.url || ""
+    };
+  }).filter(item => item.isin || item.ticker);
+}
+
+function renderInvestmentSearchResults() {
+  const container = $("investment-search-results");
+  if (!container) return;
+  if (!investmentSearchResults.length) {
+    container.innerHTML = "";
+    return;
+  }
+  container.innerHTML = investmentSearchResults.map((item, index) => `
+    <article class="investment-result">
+      <div class="investment-result-main">
+        <strong>${esc(item.name)}</strong>
+        <small>${esc([item.ticker, item.isin, item.exchange].filter(Boolean).join(" · "))}</small>
+        <small>${esc(item.issuer || "ETF")}${item.dataDate ? " · Dados de " + esc(item.dataDate) : ""}</small>
+      </div>
+      <button type="button" class="small" data-add-investment="${index}">Adicionar</button>
+    </article>
+  `).join("");
+}
+
+async function refreshInvestments() {
+  if (!supabaseClient || !householdId) return;
+  const { data, error } = await supabaseClient.from("md_investimentos")
+    .select("*").eq("agregado_id", householdId).eq("ativo", true)
+    .order("criado_em", { ascending: false });
+  if (error) throw error;
+  const rows = data || [];
+  $("portfolio-count").textContent = rows.length === 1 ? "1 investimento" : rows.length + " investimentos";
+  $("portfolio-summary").textContent = rows.length
+    ? "Instrumentos guardados para acompanhar."
+    : "Ainda não adicionaste fundos ou ETFs.";
+  $("investment-list").innerHTML = rows.length ? rows.map(item => `
+    <article class="portfolio-item">
+      <div><strong>${esc(item.nome)}</strong><small>${esc([item.ticker, item.isin, item.bolsa].filter(Boolean).join(" · "))}</small></div>
+      <span class="portfolio-type">${esc(item.tipo || "ETF")}</span>
+    </article>
+  `).join("") : '<p class="muted compact">Ainda não tens investimentos adicionados. Pesquisa acima para começar.</p>';
+}
+
+$("investment-search-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const query = $("investment-search-query").value.trim();
+  if (!query) return;
+  const button = $("investment-search-button");
+  button.disabled = true;
+  $("investment-search-status").textContent = "A pesquisar na Internet…";
+  $("investment-search-results").innerHTML = "";
+  try {
+    investmentSearchResults = await searchInvestmentMarket(query);
+    renderInvestmentSearchResults();
+    $("investment-search-status").textContent = investmentSearchResults.length
+      ? investmentSearchResults.length + " resultado(s) encontrado(s). Confirma o nome e o ISIN antes de adicionar."
+      : "Não foram encontrados resultados. Experimenta pesquisar pelo ISIN ou ticker.";
+  } catch (error) {
+    $("investment-search-status").textContent = "Não foi possível pesquisar: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.addEventListener("click", async event => {
+  const button = event.target.closest("[data-add-investment]");
+  if (!button) return;
+  const item = investmentSearchResults[Number(button.dataset.addInvestment)];
+  if (!item || !user || !householdId) return;
+  button.disabled = true;
+  const { data: existing, error: lookupError } = await supabaseClient.from("md_investimentos")
+    .select("id").eq("agregado_id", householdId).eq("isin", item.isin).maybeSingle();
+  if (lookupError) {
+    toast("Não foi possível verificar o investimento: " + lookupError.message);
+    button.disabled = false;
+    return;
+  }
+  if (existing) {
+    toast("Este ETF já está na tua carteira.");
+    button.disabled = false;
+    return;
+  }
+  const { error } = await supabaseClient.from("md_investimentos").insert({
+    nome: item.name,
+    isin: item.isin || null,
+    ticker: item.ticker || null,
+    bolsa: item.exchange || null,
+    moeda: item.currency || "EUR",
+    tipo: "ETF",
+    fornecedor: "ETF Market",
+    simbolo_fornecedor: item.ticker || item.isin,
+    agregado_id: householdId,
+    criado_por: user.id
+  });
+  if (error) {
+    toast("Não foi possível adicionar: " + error.message);
+    button.disabled = false;
+    return;
+  }
+  toast("ETF adicionado à tua carteira.");
+  await refreshInvestments();
+  button.textContent = "Adicionado";
+  button.disabled = true;
+});
+
 
 // ============================================
 // EVENTOS DOS BOTÕES
