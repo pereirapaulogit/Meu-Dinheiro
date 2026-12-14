@@ -13,6 +13,7 @@ let rowsExpense = [];
 let historyIncome = [];
 let historyExpense = [];
 let knownIncomeHolders = [];
+let savingsGoals = [];
 let settings = {
   mode: "auto",
   percentages: [30, 25, 25, 20],
@@ -508,6 +509,15 @@ async function loadMonth() {
       if (result.error) throw result.error;
     }
 
+    const goalsResult = await supabaseClient
+      .from("md_objetivos_poupanca")
+      .select("*")
+      .eq("agregado_id", householdId)
+      .order("criado_em", { ascending: false });
+
+    if (goalsResult.error) throw goalsResult.error;
+    savingsGoals = goalsResult.data || [];
+
     rowsIncome = (incomeResult.data || []).map(normalizeIncome);
     rowsExpense = (expenseResult.data || []).map(normalizeExpense);
     historyIncome = (historyIncomeResult.data || []).map(normalizeIncome);
@@ -642,6 +652,7 @@ function render() {
   }).join("") || (rowsExpense.length ? '<p class="muted">Não existem despesas com estes filtros.</p>' : '<p class="muted">Ainda não adicionaste despesas.</p>');
   renderExpenseCategoryTotals();
 
+  renderSavingsGoals();
   renderEmergencyFund(t);
   renderInvestmentRecommendation();
   renderAllocation();
@@ -773,6 +784,124 @@ function renderInvestmentRecommendation() {
   $("investment-average-surplus").textContent = money(averageSurplus);
   $("investment-history").textContent = divisor === 1 ? "1 mês com registos" : `${divisor} meses com registos`;
 }
+
+
+// ============================================
+// OBJETIVOS DE POUPANÇA
+// ============================================
+
+function renderSavingsGoals() {
+  const list = $("savings-goals-list");
+  if (!list) return;
+  const totalSaved = savingsGoals.reduce((sum, goal) => sum + Number(goal.valor_atual || 0), 0);
+  $("goals-total-progress").textContent = money(totalSaved);
+
+  if (!savingsGoals.length) {
+    list.innerHTML = '<p class="muted compact">Ainda não criaste objetivos de poupança.</p>';
+    return;
+  }
+
+  list.innerHTML = savingsGoals.map(goal => {
+    const target = Number(goal.valor_objetivo || 0);
+    const current = Number(goal.valor_atual || 0);
+    const progress = target > 0 ? Math.min(100, current / target * 100) : 0;
+    const date = goal.data_limite
+      ? new Date(goal.data_limite + "T12:00:00").toLocaleDateString("pt-PT")
+      : "Sem data definida";
+    return `
+      <article class="savings-goal ${goal.concluido ? "completed" : ""}">
+        <div class="goal-heading">
+          <div><strong>${esc(goal.nome)}</strong><small>${date}</small></div>
+          <span>${progress.toFixed(0)}%</span>
+        </div>
+        <div class="goal-progress-track"><i style="width:${progress}%"></i></div>
+        <div class="goal-values"><span>${money(current)} poupados</span><strong>Meta: ${money(target)}</strong></div>
+        <div class="goal-actions">
+          <label>Valor já poupado (€)<input type="number" min="0" step="0.01" data-goal-amount="${goal.id}" value="${current.toFixed(2)}"></label>
+          <button type="button" class="goal-complete" data-goal-complete="${goal.id}">${goal.concluido ? "Reabrir objetivo" : "Concluir objetivo"}</button>
+          <button type="button" class="goal-delete" data-goal-delete="${goal.id}">Apagar</button>
+        </div>
+      </article>`;
+  }).join("");
+}
+
+async function refreshSavingsGoals() {
+  const { data, error } = await supabaseClient
+    .from("md_objetivos_poupanca")
+    .select("*")
+    .eq("agregado_id", householdId)
+    .order("criado_em", { ascending: false });
+  if (error) throw error;
+  savingsGoals = data || [];
+  renderSavingsGoals();
+}
+
+$("goal-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const name = $("goal-name").value.trim();
+  const target = Number($("goal-target").value);
+  const current = Number($("goal-current").value || 0);
+  if (!name || !Number.isFinite(target) || target <= 0 || !Number.isFinite(current) || current < 0) {
+    toast("Confirma o nome e os valores do objetivo.");
+    return;
+  }
+  const { error } = await supabaseClient.from("md_objetivos_poupanca").insert({
+    nome: name,
+    valor_objetivo: target,
+    valor_atual: current,
+    data_limite: $("goal-date").value || null,
+    concluido: current >= target
+  });
+  if (error) {
+    toast("Não foi possível criar o objetivo: " + error.message);
+    return;
+  }
+  $("goal-form").reset();
+  $("goal-current").value = "0";
+  await refreshSavingsGoals();
+  toast("Objetivo de poupança criado.");
+});
+
+document.addEventListener("change", async event => {
+  const input = event.target.closest("[data-goal-amount]");
+  if (!input) return;
+  const value = Number(input.value);
+  if (!Number.isFinite(value) || value < 0) {
+    toast("Introduz um valor igual ou superior a zero.");
+    await refreshSavingsGoals();
+    return;
+  }
+  const goal = savingsGoals.find(item => item.id === input.dataset.goalAmount);
+  const { error } = await supabaseClient.from("md_objetivos_poupanca")
+    .update({ valor_atual: value, concluido: goal ? value >= Number(goal.valor_objetivo) : false, atualizado_em: new Date().toISOString() })
+    .eq("id", input.dataset.goalAmount);
+  if (error) toast("Não foi possível atualizar: " + error.message);
+  else await refreshSavingsGoals();
+});
+
+document.addEventListener("click", async event => {
+  const complete = event.target.closest("[data-goal-complete]");
+  const remove = event.target.closest("[data-goal-delete]");
+  if (complete) {
+    const goal = savingsGoals.find(item => item.id === complete.dataset.goalComplete);
+    if (!goal) return;
+    const { error } = await supabaseClient.from("md_objetivos_poupanca")
+      .update({ concluido: !goal.concluido, atualizado_em: new Date().toISOString() })
+      .eq("id", goal.id);
+    if (error) toast("Não foi possível atualizar: " + error.message);
+    else await refreshSavingsGoals();
+  }
+  if (remove) {
+    if (!confirm("Queres mesmo apagar este objetivo?")) return;
+    const { error } = await supabaseClient.from("md_objetivos_poupanca")
+      .delete().eq("id", remove.dataset.goalDelete);
+    if (error) toast("Não foi possível apagar: " + error.message);
+    else {
+      await refreshSavingsGoals();
+      toast("Objetivo apagado.");
+    }
+  }
+});
 
 // ============================================
 // DISTRIBUIÇÃO DO DINHEIRO
