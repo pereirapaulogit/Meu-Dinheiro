@@ -132,3 +132,15 @@
 .category-chart-heading small{color:#aab8c8;font-size:11px;font-weight:500;margin-left:5px}
 .category-chart-track{height:9px;overflow:hidden;border-radius:20px;background:#26384d}
 .category-chart-track i{display:block;height:100%;border-radius:20px;background:#ef9a78}
+
+.savings-chart-panel{margin:0 0 16px}
+.savings-chart-total{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 0 14px;margin-bottom:16px;border-bottom:1px solid #34465b;color:#aab8c8;font-size:13px}
+.savings-chart-total strong{color:#f4f7fb;font-size:20px}
+.savings-chart-list{display:grid;gap:16px}
+.savings-chart-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:7px;font-size:13px}
+.savings-chart-heading>span{min-width:0;overflow-wrap:anywhere;color:#dce5ef}
+.savings-chart-heading strong{white-space:nowrap;color:#f4f7fb}
+.savings-chart-heading small{display:block;color:#aab8c8;font-size:11px;font-weight:500;text-align:right}
+.savings-chart-track{height:9px;overflow:hidden;border-radius:20px;background:#26384d}
+.savings-chart-track i{display:block;height:100%;border-radius:20px;background:#b8f36b}
+.savings-chart-progress{display:block;margin-top:5px;color:#91a2b7;font-size:11px}
