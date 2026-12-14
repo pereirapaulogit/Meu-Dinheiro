@@ -575,8 +575,10 @@ function render() {
     money(t.expenses - t.paid) + " por pagar";
 
   $("available").textContent = money(t.remaining);
-  $("income-sum").textContent = money(t.income);
   $("income-sum-detail").textContent = money(t.income);
+  $("income-count").textContent = rowsIncome.length === 1
+    ? "1 registo"
+    : `${rowsIncome.length} registos`;
   $("expense-sum").textContent = money(t.expenses);
 
   $("income-list").innerHTML = rowsIncome.map(x => {
