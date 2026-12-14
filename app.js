@@ -21,6 +21,7 @@ let settings = {
 let editing = null;
 let authSubscription = null;
 let passwordRecoveryMode = false;
+let expenseCategories = ["Habitação", "Alimentação", "Transportes", "Saúde", "Educação", "Telecomunicações", "Seguros", "Impostos", "Lazer", "Outros"];
 
 // Nomes das tabelas e colunas existentes no Supabase
 const DB = {
@@ -425,6 +426,8 @@ function normalizeExpense(row) {
     paid: row[DB.paid],
     due_date: row[DB.due],
     essential: row.essencial,
+    category: row.categoria || "Outros",
+    responsible: row.responsavel || "",
     created_at: row[DB.created]
   };
 }
@@ -513,6 +516,9 @@ async function loadMonth() {
         emergencyFundCurrent: Number(settingsResult.data.fundo_emergencia || 0),
         emergencyFundMonths: Number(settingsResult.data.meses_fundo_emergencia || 6)
       };
+      if (Array.isArray(settingsResult.data.categorias_despesas) && settingsResult.data.categorias_despesas.length) {
+        expenseCategories = settingsResult.data.categorias_despesas.map(x => String(x).trim()).filter(Boolean).slice(0, 30);
+      }
     }
 
     render();
@@ -603,59 +609,39 @@ function render() {
   `).join("") ||
     '<p class="muted">Ainda não adicionaste rendimentos.</p>';
 
-  $("expense-list").innerHTML = rowsExpense.map(x => `
-    <div class="entry">
-      <input
-        aria-label="Descrição da despesa"
-        data-kind="expense"
-        data-id="${x.id}"
-        data-field="name"
-        value="${esc(x.name)}">
-
-      <input
-        class="amount"
-        aria-label="Valor"
-        type="number"
-        min="0"
-        step="0.01"
-        data-kind="expense"
-        data-id="${x.id}"
-        data-field="amount"
-        value="${Number(x.amount)}">
-
+  renderExpenseFilters();
+  const visibleExpenses = rowsExpense.filter(x => {
+    const categoryMatch = !$("expense-filter-category").value || x.category === $("expense-filter-category").value;
+    const statusMatch = !$("expense-filter-status").value || ($("expense-filter-status").value === "paid" ? x.paid : !x.paid);
+    return categoryMatch && statusMatch;
+  });
+  $("expense-list").innerHTML = visibleExpenses.map(x => `
+    <div class="entry expense-entry">
+      <input aria-label="Descrição da despesa" data-kind="expense" data-id="${x.id}" data-field="name" value="${esc(x.name)}">
+      <input class="amount" aria-label="Valor" type="number" min="0" step="0.01" data-kind="expense" data-id="${x.id}" data-field="amount" value="${Number(x.amount)}">
+      <select aria-label="Categoria" data-kind="expense" data-id="${x.id}" data-field="category">${expenseCategories.map(c => `<option value="${esc(c)}" ${x.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+      <input aria-label="Quem realizou ou pagou" placeholder="Responsável" data-kind="expense" data-id="${x.id}" data-field="responsible" value="${esc(x.responsible)}">
+      <input aria-label="Data de vencimento" type="date" data-kind="expense" data-id="${x.id}" data-field="due" value="${esc(x.due_date || "")}">
       <select aria-label="Classificação da despesa" data-kind="expense" data-id="${x.id}" data-field="essential">
-        <option value="" ${x.essential == null ? "selected" : ""}>Por classificar</option>
-        <option value="true" ${x.essential === true ? "selected" : ""}>Essencial</option>
-        <option value="false" ${x.essential === false ? "selected" : ""}>Não essencial</option>
+        <option value="" ${x.essential == null ? "selected" : ""}>Por classificar</option><option value="true" ${x.essential === true ? "selected" : ""}>Essencial</option><option value="false" ${x.essential === false ? "selected" : ""}>Não essencial</option>
       </select>
-
-      <button
-        type="button"
-        data-delete="expense"
-        data-id="${x.id}"
-        aria-label="Apagar">×</button>
-
-      <label class="paid-toggle">
-        <input
-          type="checkbox"
-          data-paid="${x.id}"
-          ${x.paid ? "checked" : ""}>
-
-        ${x.paid ? "Paga" : "Por pagar"}
-
-        ${x.due_date
-          ? "· Vence " +
-            new Date(x.due_date + "T12:00:00")
-              .toLocaleDateString("pt-PT")
-          : ""}
-      </label>
+      <button type="button" data-delete="expense" data-id="${x.id}" aria-label="Apagar">×</button>
+      <label class="paid-toggle"><input type="checkbox" data-paid="${x.id}" ${x.paid ? "checked" : ""}>${x.paid ? "Paga" : "Por pagar"}${x.due_date ? " · Vence " + new Date(x.due_date + "T12:00:00").toLocaleDateString("pt-PT") : ""}</label>
     </div>
-  `).join("") ||
-    '<p class="muted">Ainda não adicionaste despesas.</p>';
+  `).join("") || (rowsExpense.length ? '<p class="muted">Não existem despesas com estes filtros.</p>' : '<p class="muted">Ainda não adicionaste despesas.</p>');
+  if ($("expense-categories")) $("expense-categories").value = expenseCategories.join("\n");
 
   renderEmergencyFund(t);
   renderInvestmentRecommendation();
   renderAllocation();
+}
+
+function renderExpenseFilters() {
+  const el = $("expense-filter-category");
+  if (!el) return;
+  const selected = el.value;
+  el.innerHTML = '<option value="">Todas as categorias</option>' + expenseCategories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  el.value = expenseCategories.includes(selected) ? selected : "";
 }
 
 function renderEmergencyFund(t = totals()) {
@@ -856,7 +842,7 @@ function ensureHolderField() {
 // ADICIONAR RECEITAS E DESPESAS
 // ============================================
 
-async function addEntry(type, name, amount, due, essential) {
+async function addEntry(type, name, amount, due, essential, category, responsible) {
   if (!user) return;
 
   const numericAmount = Number(amount);
@@ -885,6 +871,8 @@ async function addEntry(type, name, amount, due, essential) {
     payload[DB.paid] = false;
     payload[DB.due] = due || null;
     payload.essencial = essential === "true" ? true : essential === "false" ? false : null;
+    payload.categoria = category || "Outros";
+    payload.responsavel = (responsible || "").trim() || null;
   }
 
   const table = type === "income"
@@ -913,16 +901,19 @@ async function updateEntry(type, id, field, value) {
 
   const column = field === "name"
     ? DB.name
-    : field === "essential"
-      ? "essencial"
+    : field === "essential" ? "essencial"
+      : field === "category" ? "categoria"
+      : field === "responsible" ? "responsavel"
+      : field === "due" ? DB.due
       : DB.amount;
 
   const patch = {
     [column]: field === "amount"
       ? Number(value)
-      : field === "essential"
-        ? (value === "" ? null : value === "true")
-        : value
+      : field === "essential" ? (value === "" ? null : value === "true")
+      : field === "responsible" ? (value.trim() || null)
+      : field === "due" ? (value || null)
+      : value
   };
 
   const { error } = await supabaseClient
@@ -974,6 +965,7 @@ async function saveSettings() {
     [DB.percentages]: p,
     fundo_emergencia: Math.max(0, Number(settings.emergencyFundCurrent || 0)),
     meses_fundo_emergencia: Number(settings.emergencyFundMonths || 6),
+    categorias_despesas: expenseCategories,
     [DB.updated]: new Date().toISOString()
   };
 
@@ -988,6 +980,15 @@ async function saveSettings() {
   } else {
     toast("Distribuição guardada e sincronizada");
   }
+}
+
+async function saveExpenseCategories() {
+  const next = [...new Set($("expense-categories").value.split(/[,\n]/).map(x => x.trim()).filter(Boolean))].slice(0, 30);
+  if (!next.length) { toast("Mantém pelo menos uma categoria."); return; }
+  expenseCategories = next;
+  await saveSettings();
+  render();
+  toast("Categorias de despesas guardadas");
 }
 
 // ============================================
@@ -1016,6 +1017,9 @@ function openDialog(type) {
     type !== "expense"
   );
   $("essential-wrap").classList.toggle("hidden", type !== "expense");
+  $("category-wrap").classList.toggle("hidden", type !== "expense");
+  $("responsible-wrap").classList.toggle("hidden", type !== "expense");
+  $("entry-category").innerHTML = expenseCategories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
 
   ensureHolderField();
 
@@ -1046,6 +1050,9 @@ $("add-expense").onclick =
   () => openDialog("expense");
 
 $("month").onchange = loadMonth;
+$("expense-filter-category").onchange = () => render();
+$("expense-filter-status").onchange = () => render();
+$("save-expense-categories").onclick = saveExpenseCategories;
 
 $("auto-mode").onclick = () => {
   settings.mode = "auto";
@@ -1107,7 +1114,9 @@ $("entry-form").addEventListener("submit", async e => {
     $("entry-name").value,
     $("entry-amount").value,
     $("entry-due").value,
-    $("entry-essential").value
+    $("entry-essential").value,
+    $("entry-category")?.value,
+    $("entry-responsible")?.value
   );
 
   $("entry-dialog").close();
