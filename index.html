@@ -296,6 +296,28 @@
         </div>
       </details>
 
+      <!-- OBJETIVOS DE POUPANÇA -->
+      <section class="panel savings-goals-panel">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">POUPAR COM UM OBJETIVO</div>
+            <h3>Objetivos de poupança</h3>
+          </div>
+          <strong id="goals-total-progress" class="goals-total-progress">0 €</strong>
+        </div>
+        <p class="muted compact">Cria objetivos e acompanha o progresso. Estes valores são independentes do fundo de emergência.</p>
+        <form id="goal-form" class="goal-form">
+          <label>Nome do objetivo<input id="goal-name" maxlength="80" required placeholder="Ex.: Férias em família"></label>
+          <label>Valor a atingir (€)<input id="goal-target" type="number" min="0.01" step="0.01" required placeholder="0,00"></label>
+          <label>Já poupado (€)<input id="goal-current" type="number" min="0" step="0.01" value="0"></label>
+          <label>Data prevista<input id="goal-date" type="date"></label>
+          <button class="primary" type="submit">+ Criar objetivo</button>
+        </form>
+        <div id="savings-goals-list" class="savings-goals-list">
+          <p class="muted compact">A carregar objetivos…</p>
+        </div>
+      </section>
+
       <!-- DISTRIBUIÇÃO DO DINHEIRO -->
       <section class="panel allocation">
 
@@ -424,7 +446,7 @@
   <div id="toast" class="toast"></div>
 
   <!-- JAVASCRIPT DA APLICAÇÃO -->
-  <script src="app.js?v=20261214-2"></script>
+  <script src="app.js?v=20261214-3"></script>
 
 </body>
 </html>
