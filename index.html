@@ -216,81 +216,84 @@
       </div>
 
       <!-- FUNDO DE EMERGÊNCIA -->
-      <section class="panel emergency-panel">
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">SEGURANÇA FINANCEIRA</div>
-            <h3>Fundo de emergência</h3>
-          </div>
+      <details class="panel emergency-panel collapsible-panel">
+        <summary class="compact-card-summary">
+          <span class="compact-card-title">Fundo de emergência</span>
           <strong id="emergency-target">0 €</strong>
+          <small id="emergency-summary-progress">A calcular a meta</small>
+          <span class="expand-hint">Ver detalhes <span aria-hidden="true">⌄</span></span>
+        </summary>
+        <div class="collapsible-content">
+          <p class="muted compact">Meta calculada apenas com as despesas que classificares como essenciais.</p>
+          <div class="emergency-grid">
+            <div><span>Despesas essenciais do mês</span><strong id="essential-monthly">0 €</strong></div>
+            <label>Meta em meses
+              <select id="emergency-months"><option value="3">3 meses</option><option value="4">4 meses</option><option value="5">5 meses</option><option value="6" selected>6 meses</option></select>
+            </label>
+            <label>Valor já guardado (€)
+              <input id="emergency-current" type="number" min="0" step="0.01" value="0">
+            </label>
+          </div>
+          <div class="emergency-track"><i id="emergency-progress-bar"></i></div>
+          <p id="emergency-progress" class="muted compact">Classifica as despesas essenciais para calcular a meta.</p>
+          <button id="save-emergency" class="primary slim">Guardar fundo de emergência</button>
         </div>
-        <p class="muted compact">Meta calculada apenas com as despesas que classificares como essenciais.</p>
-        <div class="emergency-grid">
-          <div><span>Despesas essenciais do mês</span><strong id="essential-monthly">0 €</strong></div>
-          <label>Meta em meses
-            <select id="emergency-months"><option value="3">3 meses</option><option value="4">4 meses</option><option value="5">5 meses</option><option value="6" selected>6 meses</option></select>
-          </label>
-          <label>Valor já guardado (€)
-            <input id="emergency-current" type="number" min="0" step="0.01" value="0">
-          </label>
-        </div>
-        <div class="emergency-track"><i id="emergency-progress-bar"></i></div>
-        <p id="emergency-progress" class="muted compact">Classifica as despesas essenciais para calcular a meta.</p>
-        <button id="save-emergency" class="primary slim">Guardar fundo de emergência</button>
-      </section>
+      </details>
 
       <!-- RENDIMENTOS E DESPESAS -->
       <div class="columns">
 
-        <section class="panel">
-          <div class="section-head">
-            <div>
-              <div class="eyebrow">ENTRADAS</div>
-              <h3>Rendimentos</h3>
-            </div>
-
-            <button id="add-income" class="small">
-              + Adicionar
-            </button>
-          </div>
-
-          <div id="income-list" class="entry-list"></div>
-
-          <div class="list-total">
-            <span>Total familiar</span>
+        <details class="panel income-panel collapsible-panel">
+          <summary class="compact-card-summary">
+            <span class="compact-card-title">Rendimentos</span>
             <strong id="income-sum">0 €</strong>
+            <small>Rendimento familiar deste mês</small>
+            <span class="expand-hint">Ver rendimentos <span aria-hidden="true">⌄</span></span>
+          </summary>
+          <div class="collapsible-content">
+            <div class="section-head">
+              <div><div class="eyebrow">ENTRADAS</div><h3>Lista de rendimentos</h3></div>
+              <button id="add-income" class="small">+ Adicionar</button>
+            </div>
+            <div id="income-list" class="entry-list"></div>
+            <div class="list-total">
+              <span>Total familiar</span>
+              <strong id="income-sum-detail">0 €</strong>
+            </div>
           </div>
-        </section>
+        </details>
 
 
 
       </div>
 
       <!-- RECOMENDAÇÃO DE INVESTIMENTO -->
-      <section class="panel investment-panel">
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">PLANEAMENTO PRUDENTE</div>
-            <h3>Investimento recomendado</h3>
-          </div>
+      <details class="panel investment-panel collapsible-panel">
+        <summary class="compact-card-summary">
+          <span class="compact-card-title">Investimento recomendado</span>
           <strong id="investment-recommended" class="investment-value">0 €</strong>
+          <small id="investment-summary">A analisar os dados financeiros…</small>
+          <span class="expand-hint">Ver cálculo <span aria-hidden="true">⌄</span></span>
+        </summary>
+        <div class="collapsible-content">
+          <div class="eyebrow">PLANEAMENTO PRUDENTE</div>
+          <p class="investment-summary">A recomendação é calculada de forma conservadora, com base nos últimos meses registados.</p>
+          <div class="investment-grid">
+            <div><span>Rendimento médio mensal</span><strong id="investment-average-income">0 €</strong></div>
+            <div><span>Despesas médias mensais</span><strong id="investment-average-expenses">0 €</strong></div>
+            <div><span>Saldo médio mensal</span><strong id="investment-average-surplus">0 €</strong></div>
+          </div>
+          <div class="investment-fund-grid">
+            <div><span>Meta do fundo</span><strong id="investment-fund-target">0 €</strong></div>
+            <div><span>Já guardado</span><strong id="investment-fund-current">0 €</strong></div>
+            <div><span>Falta completar</span><strong id="investment-fund-gap">0 €</strong></div>
+            <div><span>Reserva mensal sugerida</span><strong id="investment-monthly-emergency">0 €</strong></div>
+            <div><span>Tempo estimado</span><strong id="investment-fund-time">—</strong></div>
+          </div>
+          <p id="investment-detail" class="muted compact"></p>
+          <p class="investment-note">Base de cálculo: últimos 3 meses até ao mês selecionado (<span id="investment-history">0 meses com registos</span>). Despesas por classificar são tratadas como essenciais. A aplicação ainda não inclui despesas futuras pontuais nem investimentos feitos fora dela.</p>
         </div>
-        <p id="investment-summary" class="investment-summary">A analisar os dados financeiros…</p>
-        <div class="investment-grid">
-          <div><span>Rendimento médio mensal</span><strong id="investment-average-income">0 €</strong></div>
-          <div><span>Despesas médias mensais</span><strong id="investment-average-expenses">0 €</strong></div>
-          <div><span>Saldo médio mensal</span><strong id="investment-average-surplus">0 €</strong></div>
-        </div>
-        <div class="investment-fund-grid">
-          <div><span>Meta do fundo</span><strong id="investment-fund-target">0 €</strong></div>
-          <div><span>Já guardado</span><strong id="investment-fund-current">0 €</strong></div>
-          <div><span>Falta completar</span><strong id="investment-fund-gap">0 €</strong></div>
-          <div><span>Reserva mensal sugerida</span><strong id="investment-monthly-emergency">0 €</strong></div>
-          <div><span>Tempo estimado</span><strong id="investment-fund-time">—</strong></div>
-        </div>
-        <p id="investment-detail" class="muted compact"></p>
-        <p class="investment-note">Base de cálculo: últimos 3 meses até ao mês selecionado (<span id="investment-history">0 meses com registos</span>). Despesas por classificar são tratadas como essenciais. A aplicação ainda não inclui despesas futuras pontuais nem investimentos feitos fora dela.</p>
-      </section>
+      </details>
 
       <!-- DISTRIBUIÇÃO DO DINHEIRO -->
       <section class="panel allocation">
