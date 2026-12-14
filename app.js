@@ -1316,82 +1316,65 @@ async function searchInvestmentMarket(query) {
   const normalized = normalize(cleanQuery);
   const words = normalized.split(/\s+/).filter(w => w.length >= 2 && !["the","and","fund","class","acc","inc"].includes(w));
   const found = new Map();
-  let lastError = null;
-
-  function add(item, priority = 0) {
-    const key = (item.isin || item.ticker || item.name || "").toUpperCase();
-    if (!key) return;
-    const previous = found.get(key);
-    if (!previous || priority > (previous._priority || 0)) {
-      found.set(key, {...item, _priority:priority});
-    }
+  const typeMap = {EQUITY:"Ação",ETF:"ETF",MUTUALFUND:"Fundo de investimento",INDEX:"Índice",CRYPTOCURRENCY:"Criptomoeda",CURRENCY:"Moeda",FUTURE:"Futuro",OPTION:"Opção"};
+  const add = (item, priority=0) => {
+    const key=(item.isin||item.ticker||item.name||"").toUpperCase();
+    if(!key)return;
+    const old=found.get(key);
+    if(!old||priority>(old._priority||0))found.set(key,{...item,_priority:priority});
+  };
+  const parseYahoo = payload => (payload.quotes||[]).forEach(q=>{
+    const qt=String(q.quoteType||"").toUpperCase();
+    if(!typeMap[qt])return;
+    const name=q.longname||q.shortname||q.symbol||"";
+    const hay=normalize([name,q.symbol,q.isin,q.exchDisp].join(" "));
+    const matches=words.filter(w=>hay.includes(w)).length;
+    if(words.length>=2&&matches<Math.min(words.length,2))return;
+    add({name,isin:q.isin||"",ticker:q.symbol||"",exchange:q.exchDisp||q.exchange||"",currency:q.currency||"",issuer:q.issuer||"",type:typeMap[qt],source:"Yahoo Finance",sourceUrl:"https://finance.yahoo.com/quote/"+encodeURIComponent(q.symbol||"")},matches+(qt==="MUTUALFUND"?3:0));
+  });
+  // Fontes gratuitas; o proxy público serve apenas de ponte quando o navegador
+  // bloqueia o acesso direto ao Yahoo Finance por CORS.
+  let errors=[];
+  const yahooUrl="https://query1.finance.yahoo.com/v1/finance/search?q="+encodeURIComponent(cleanQuery)+"&quotesCount=30&newsCount=0&enableFuzzyQuery=true";
+  for(const url of [yahooUrl,"https://api.allorigins.win/raw?url="+encodeURIComponent(yahooUrl)]) {
+    try {
+      const response=await fetch(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});
+      if(!response.ok)throw new Error("Fonte de pesquisa respondeu "+response.status);
+      const payload=await response.json();
+      parseYahoo(payload);
+      if(found.size)break;
+    } catch(e){errors.push(e.message);}
   }
-
-  // Pesquisa primeiro pela expressão completa para evitar resultados genéricos
-  // de uma só palavra (por exemplo, todos os ETFs da Fidelity).
+  // Catálogo ETF Market: complemento quando estiver acessível.
   try {
-    const response = await fetch("https://etf.market/v1/search?q=" + encodeURIComponent(cleanQuery), {headers:{Accept:"application/json"}});
-    if (response.ok) {
-      const payload = await response.json();
-      const rows = Array.isArray(payload) ? payload :
-        (payload.results || payload.etfs || payload.funds || payload.items ||
-         payload.data?.results || payload.data?.etfs || payload.data?.funds ||
-         (Array.isArray(payload.data) ? payload.data : []));
-      (Array.isArray(rows) ? rows : []).forEach(item => {
-        const factsArray = Array.isArray(item.facts) ? item.facts : [];
-        const facts = Object.fromEntries(factsArray.map(f => [f.key, f.value]));
-        const listing = item.listing || item.listings?.[0] || {};
-        const name = item.name || facts.name || item.fund_name || item.title || "Instrumento financeiro";
-        const haystack = normalize([name, item.isin, item.ticker, item.symbol, item.issuer, facts.issuer].join(" "));
-        const matches = words.filter(word => haystack.includes(word)).length;
-        if (words.length && matches < Math.min(words.length, 2)) return;
-        add({
-          name, isin:item.isin || facts.isin || "", ticker:item.ticker || item.symbol || listing.ticker || listing.symbol || "",
-          exchange:item.exchange || listing.exchange || "", currency:item.currency || facts.currency || listing.currency || "",
-          issuer:item.issuer || facts.issuer || "", type:"ETF", source:"ETF Market", sourceUrl:item.url || ""
-        }, matches + 1);
+    const response=await fetch("https://etf.market/v1/search?q="+encodeURIComponent(cleanQuery),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(9000)});
+    if(response.ok){
+      const payload=await response.json();
+      const rows=Array.isArray(payload)?payload:(payload.results||payload.etfs||payload.funds||payload.items||payload.data?.results||payload.data?.etfs||payload.data?.funds||(Array.isArray(payload.data)?payload.data:[]));
+      (Array.isArray(rows)?rows:[]).forEach(item=>{
+        const facts=Object.fromEntries((Array.isArray(item.facts)?item.facts:[]).map(f=>[f.key,f.value]));
+        const listing=item.listing||item.listings?.[0]||{};
+        const name=item.name||facts.name||item.fund_name||item.title||"";
+        const hay=normalize([name,item.isin,item.ticker,item.symbol,item.issuer,facts.issuer].join(" "));
+        const matches=words.filter(w=>hay.includes(w)).length;
+        if(words.length&&matches<Math.min(words.length,2))return;
+        add({name,isin:item.isin||facts.isin||"",ticker:item.ticker||item.symbol||listing.ticker||listing.symbol||"",exchange:item.exchange||listing.exchange||"",currency:item.currency||facts.currency||listing.currency||"",issuer:item.issuer||facts.issuer||"",type:"ETF",source:"ETF Market",sourceUrl:item.url||""},matches+1);
       });
     }
-  } catch (error) { lastError = error; }
-
-  // Pesquisa ampla em ações, ETFs, fundos tradicionais, índices e cripto.
-  try {
-    const url = "https://query1.finance.yahoo.com/v1/finance/search?q=" +
-      encodeURIComponent(cleanQuery) + "&quotesCount=30&newsCount=0&enableFuzzyQuery=false";
-    const response = await fetch(url, {headers:{Accept:"application/json"}});
-    if (!response.ok) throw new Error("Pesquisa financeira indisponível (" + response.status + ").");
-    const payload = await response.json();
-    (payload.quotes || []).forEach(q => {
-      const quoteType = String(q.quoteType || "").toUpperCase();
-      const typeMap = {
-        EQUITY:"Ação", ETF:"ETF", MUTUALFUND:"Fundo de investimento",
-        INDEX:"Índice", CRYPTOCURRENCY:"Criptomoeda", CURRENCY:"Moeda",
-        FUTURE:"Futuro", OPTION:"Opção"
-      };
-      if (!typeMap[quoteType]) return;
-      const name = q.longname || q.shortname || q.symbol || "";
-      const haystack = normalize([name, q.symbol, q.isin, q.exchDisp].join(" "));
-      const matches = words.filter(word => haystack.includes(word)).length;
-      // Para pesquisas com várias palavras, rejeita resultados que só coincidam
-      // com "Fidelity", "US" ou outro termo demasiado genérico.
-      if (words.length >= 2 && matches < Math.min(words.length, 2)) return;
-      add({
-        name, isin:q.isin || "", ticker:q.symbol || "", exchange:q.exchDisp || q.exchange || "",
-        currency:q.currency || "", issuer:q.issuer || "", type:typeMap[quoteType],
-        source:"Yahoo Finance", sourceUrl:"https://finance.yahoo.com/quote/" + encodeURIComponent(q.symbol || "")
-      }, matches + (quoteType === "MUTUALFUND" ? 3 : 0));
-    });
-  } catch (error) { lastError = error; }
-
-  // Pesquisa abreviada de índices conhecidos.
-  if (/^(sp ?500|s and p 500|s p 500|500)$/.test(normalized)) {
-    ["S&P 500","SP500","SPY","SPYL","VUAA","CSPX"].forEach(ticker => {
-      if (ticker === "VUAA") add({name:"Vanguard S&P 500 UCITS ETF (USD) Accumulating",isin:"IE00BFMXXD54",ticker:"VUAA",exchange:"Deutsche Börse",currency:"EUR",issuer:"Vanguard",type:"ETF",source:"Vanguard"},2);
-    });
-  }
-  if (!found.size && lastError) throw lastError;
-  return [...found.values()].sort((a,b) => (b._priority || 0) - (a._priority || 0))
-    .map(({_priority,...item}) => item).slice(0,25);
+  } catch(e){errors.push(e.message);}
+  // Registos conhecidos como rede de segurança para instrumentos populares
+  // que as fontes externas por vezes não devolvem.
+  const known=[
+    {name:"Vanguard S&P 500 UCITS ETF (USD) Accumulating",isin:"IE00BFMXXD54",ticker:"VUAA",exchange:"Deutsche Börse",currency:"EUR",issuer:"Vanguard",type:"ETF",source:"Catálogo de referência"},
+    {name:"Fidelity Funds - Global Technology Fund A-ACC-USD",isin:"LU0099574567",ticker:"",exchange:"Luxemburgo",currency:"USD",issuer:"Fidelity International",type:"Fundo de investimento",source:"Catálogo de referência"}
+  ];
+  known.forEach(item=>{
+    const hay=normalize([item.name,item.isin,item.ticker,item.issuer].join(" "));
+    const matches=words.filter(w=>hay.includes(w)).length;
+    if(matches>=Math.min(words.length,2))add(item,matches+4);
+  });
+  if(!found.size)throw new Error("As fontes gratuitas não responderam. Tenta novamente ou pesquisa pelo ticker/ISIN.");
+  return [...found.values()].sort((a,b)=>(b._priority||0)-(a._priority||0)).map(({_priority,...item})=>item).slice(0,25);
 }
 
 function renderInvestmentSearchResults() {
