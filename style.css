@@ -177,3 +177,7 @@
 
 .investment-currency-choice{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:11px;color:#d9f4df}
 .investment-currency-choice select{max-width:145px;padding:6px 8px;border:1px solid #54745e;border-radius:7px;background:#132236;color:#f2f6fa}
+
+.portfolio-item-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.portfolio-remove-button{border:1px solid #a65b5b!important;color:#ffb6b6!important;background:transparent!important}
+.portfolio-remove-button:hover{background:rgba(190,65,65,.12)!important}
