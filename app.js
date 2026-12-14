@@ -1403,17 +1403,118 @@ async function refreshInvestments() {
     .order("criado_em", { ascending: false });
   if (error) throw error;
   const rows = data || [];
+  let movements = [];
+  let movementError = null;
+  try {
+    const result = await supabaseClient.from("md_movimentos_investimento")
+      .select("*").eq("agregado_id", householdId);
+    if (result.error) throw result.error;
+    movements = result.data || [];
+  } catch (e) {
+    movementError = e;
+  }
+
   $("portfolio-count").textContent = rows.length === 1 ? "1 investimento" : rows.length + " investimentos";
   $("portfolio-summary").textContent = rows.length
-    ? "Instrumentos guardados para acompanhar."
-    : "Ainda não adicionaste fundos ou ETFs.";
-  $("investment-list").innerHTML = rows.length ? rows.map(item => `
-    <article class="portfolio-item">
-      <div><strong>${esc(item.nome)}</strong><small>${esc([item.ticker, item.isin, item.bolsa].filter(Boolean).join(" · "))}</small></div>
-      <span class="portfolio-type">${esc(item.tipo || "ETF")}</span>
-    </article>
-  `).join("") : '<p class="muted compact">Ainda não tens investimentos adicionados. Pesquisa acima para começar.</p>';
+    ? "Regista as compras para acompanhar unidades, preço médio e valorização."
+    : "Pesquisa ações, ETFs e fundos para começares a tua carteira.";
+
+  $("investment-list").innerHTML = rows.length ? rows.map(item => {
+    const buys = movements.filter(m => String(m.investimento_id) === String(item.id) && String(m.tipo || "compra").toLowerCase() === "compra");
+    const units = buys.reduce((sum, m) => sum + Number(m.unidades || 0), 0);
+    const invested = buys.reduce((sum, m) => sum + Number(m.montante || 0), 0);
+    const average = units > 0 ? invested / units : 0;
+    const fmt = value => new Intl.NumberFormat("pt-PT", {minimumFractionDigits:2,maximumFractionDigits:4}).format(value);
+    return `
+      <article class="portfolio-item portfolio-item-expanded">
+        <div class="portfolio-item-heading">
+          <div><strong>${esc(item.nome)}</strong><small>${esc([item.ticker, item.isin, item.bolsa].filter(Boolean).join(" · "))}</small></div>
+          <span class="portfolio-type">${esc(item.tipo || "Investimento")}</span>
+        </div>
+        <div class="portfolio-holdings">
+          <div><small>Unidades</small><strong>${fmt(units)}</strong></div>
+          <div><small>Total investido</small><strong>${fmt(invested)} ${esc(item.moeda || "EUR")}</strong></div>
+          <div><small>Preço médio</small><strong>${units > 0 ? fmt(average) + " " + esc(item.moeda || "EUR") : "—"}</strong></div>
+        </div>
+        <button type="button" class="small portfolio-buy-toggle" data-open-buy="${esc(item.id)}">${buys.length ? "Registar outra compra" : "Registar compra"}</button>
+        <form class="portfolio-buy-form hidden" data-buy-form="${esc(item.id)}">
+          <label>Data da compra<input name="purchase-date" type="date" value="${new Date().toISOString().slice(0,10)}" required></label>
+          <label>Montante investido (${esc(item.moeda || "EUR")})<input name="purchase-amount" type="number" min="0.01" step="0.01" placeholder="Ex.: 100" required></label>
+          <label>Preço por unidade (${esc(item.moeda || "EUR")})<input name="purchase-price" type="number" min="0.000001" step="0.000001" placeholder="Ex.: 125,50" required></label>
+          <p class="muted compact portfolio-units-preview">Unidades a adquirir: —</p>
+          <div class="portfolio-buy-actions"><button type="submit" class="primary small">Guardar compra</button><button type="button" class="small" data-cancel-buy="${esc(item.id)}">Cancelar</button></div>
+        </form>
+        ${buys.length ? `<details class="portfolio-history"><summary>Histórico de compras (${buys.length})</summary><div>${buys.slice().sort((a,b)=>String(b.data_movimento||"").localeCompare(String(a.data_movimento||""))).map(m=>`<p><span>${esc(m.data_movimento || "")}</span><strong>${fmt(Number(m.montante||0))} ${esc(item.moeda||"EUR")}</strong><small>${fmt(Number(m.unidades||0))} unidades · ${fmt(Number(m.preco_unitario||0))} por unidade</small></p>`).join("")}</div></details>` : ""}
+      </article>
+    `;
+  }).join("") : '<p class="muted compact">Ainda não tens investimentos adicionados. Pesquisa acima para começar.</p>';
+
+  if (movementError) {
+    $("portfolio-summary").textContent = "Os investimentos estão guardados, mas não foi possível carregar as compras: " + movementError.message;
+  }
 }
+
+// Registo de compras: sem comissão; as unidades são calculadas automaticamente.
+document.addEventListener("click", event => {
+  const openButton = event.target.closest("[data-open-buy]");
+  if (openButton) {
+    const form = document.querySelector('[data-buy-form="' + CSS.escape(openButton.dataset.openBuy) + '"]');
+    if (form) {
+      form.classList.toggle("hidden");
+      if (!form.classList.contains("hidden")) form.querySelector('[name="purchase-amount"]').focus();
+    }
+    return;
+  }
+  const cancelButton = event.target.closest("[data-cancel-buy]");
+  if (cancelButton) {
+    const form = document.querySelector('[data-buy-form="' + CSS.escape(cancelButton.dataset.cancelBuy) + '"]');
+    if (form) form.classList.add("hidden");
+  }
+});
+
+document.addEventListener("input", event => {
+  const form = event.target.closest("[data-buy-form]");
+  if (!form) return;
+  const amount = Number(form.querySelector('[name="purchase-amount"]').value);
+  const price = Number(form.querySelector('[name="purchase-price"]').value);
+  const preview = form.querySelector(".portfolio-units-preview");
+  preview.textContent = amount > 0 && price > 0
+    ? "Unidades a adquirir: " + new Intl.NumberFormat("pt-PT", {minimumFractionDigits:2,maximumFractionDigits:6}).format(amount / price)
+    : "Unidades a adquirir: —";
+});
+
+document.addEventListener("submit", async event => {
+  const form = event.target.closest("[data-buy-form]");
+  if (!form) return;
+  event.preventDefault();
+  const investmentId = form.dataset.buyForm;
+  const amount = Number(form.querySelector('[name="purchase-amount"]').value);
+  const price = Number(form.querySelector('[name="purchase-price"]').value);
+  const date = form.querySelector('[name="purchase-date"]').value;
+  if (!amount || amount <= 0 || !price || price <= 0 || !date) {
+    toast("Confirma a data, o montante e o preço por unidade.");
+    return;
+  }
+  const submitButton = form.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  const { error } = await supabaseClient.from("md_movimentos_investimento").insert({
+    investimento_id: investmentId,
+    agregado_id: householdId,
+    criado_por: user.id,
+    tipo: "compra",
+    data_movimento: date,
+    montante: amount,
+    preco_unitario: price,
+    unidades: amount / price
+  });
+  if (error) {
+    toast("Não foi possível guardar a compra: " + error.message);
+    submitButton.disabled = false;
+    return;
+  }
+  toast("Compra registada com sucesso.");
+  await refreshInvestments();
+});
 
 $("investment-search-form").addEventListener("submit", async event => {
   event.preventDefault();
