@@ -1316,6 +1316,17 @@ async function searchInvestmentMarket(query) {
   const normalized = normalize(cleanQuery);
   const words = normalized.split(/\s+/).filter(w => w.length >= 2 && !["the","and","fund","class","acc","inc"].includes(w));
   const found = new Map();
+  const currencyForListing = (currency, symbol, exchange) => {
+    const raw=String(currency||"").trim().toUpperCase();
+    const valid=/^[A-Z]{3}$/.test(raw);
+    if(valid)return raw;
+    const suffix=String(symbol||"").toUpperCase().match(/\\.([A-Z]{1,3})$/)?.[1]||"";
+    const suffixMap={DE:"EUR",F:"EUR",PA:"EUR",AS:"EUR",MI:"EUR",BR:"EUR",LS:"EUR",L:"GBP",SW:"CHF",TO:"CAD",V:"CAD",AX:"AUD",HK:"HKD",T:"JPY",NS:"INR",BO:"INR",KS:"KRW",KQ:"KRW",SI:"SGD"};
+    if(suffixMap[suffix])return suffixMap[suffix];
+    const ex=String(exchange||"").toUpperCase();
+    const exchangeMap={NYQ:"USD",NMS:"USD",NGM:"USD",NCM:"USD",NASDAQ:"USD",NYSE:"USD",GER:"EUR",XETRA:"EUR",PAR:"EUR",MIL:"EUR",AMS:"EUR",BRU:"EUR",LSE:"GBP",LON:"GBP",SWX:"CHF",TOR:"CAD",ASX:"AUD",HKG:"HKD",TYO:"JPY"};
+    return exchangeMap[ex]||"";
+  };
   const typeMap = {EQUITY:"Ação",ETF:"ETF",MUTUALFUND:"Fundo de investimento",INDEX:"Índice",CRYPTOCURRENCY:"Criptomoeda",CURRENCY:"Moeda",FUTURE:"Futuro",OPTION:"Opção"};
   const add = (item, priority=0) => {
     const key=[item.ticker||"",item.exchange||"",item.currency||"",item.isin||item.name||""].join("|").toUpperCase();
@@ -1330,7 +1341,7 @@ async function searchInvestmentMarket(query) {
     const hay=normalize([name,q.symbol,q.isin,q.exchDisp].join(" "));
     const matches=words.filter(w=>hay.includes(w)).length;
     if(words.length>=2&&matches<Math.min(words.length,2))return;
-    add({name,isin:q.isin||"",ticker:q.symbol||"",exchange:q.exchDisp||q.exchange||"",currency:q.currency||"",issuer:q.issuer||"",type:typeMap[qt],source:"Yahoo Finance",sourceUrl:"https://finance.yahoo.com/quote/"+encodeURIComponent(q.symbol||"")},matches+(qt==="MUTUALFUND"?3:0));
+    add({name,isin:q.isin||"",ticker:q.symbol||"",exchange:q.exchDisp||q.exchange||"",currency:currencyForListing(q.currency,q.symbol,q.exchange||q.exchDisp),issuer:q.issuer||"",type:typeMap[qt],source:"Yahoo Finance",sourceUrl:"https://finance.yahoo.com/quote/"+encodeURIComponent(q.symbol||"")},matches+(qt==="MUTUALFUND"?3:0));
   });
   // Fontes gratuitas; o proxy público serve apenas de ponte quando o navegador
   // bloqueia o acesso direto ao Yahoo Finance por CORS.
@@ -1358,14 +1369,14 @@ async function searchInvestmentMarket(query) {
         const hay=normalize([name,item.isin,item.ticker,item.symbol,item.issuer,facts.issuer].join(" "));
         const matches=words.filter(w=>hay.includes(w)).length;
         if(words.length&&matches<Math.min(words.length,2))return;
-        add({name,isin:item.isin||facts.isin||"",ticker:item.ticker||item.symbol||listing.ticker||listing.symbol||"",exchange:item.exchange||listing.exchange||"",currency:item.currency||facts.currency||listing.currency||"",issuer:item.issuer||facts.issuer||"",type:"ETF",source:"ETF Market",sourceUrl:item.url||""},matches+1);
+        add({name,isin:item.isin||facts.isin||"",ticker:item.ticker||item.symbol||listing.ticker||listing.symbol||"",exchange:item.exchange||listing.exchange||"",currency:currencyForListing(item.currency||facts.currency||listing.currency,item.symbol||item.ticker||listing.symbol||listing.ticker,item.exchange||listing.exchange),issuer:item.issuer||facts.issuer||"",type:"ETF",source:"ETF Market",sourceUrl:item.url||""},matches+1);
       });
     }
   } catch(e){errors.push(e.message);}
   // Registos conhecidos como rede de segurança para instrumentos populares
   // que as fontes externas por vezes não devolvem.
   const known=[
-    {name:"Vanguard S&P 500 UCITS ETF (USD) Accumulating",isin:"IE00BFMXXD54",ticker:"VUAA",exchange:"Deutsche Börse",currency:"EUR",issuer:"Vanguard",type:"ETF",source:"Catálogo de referência"},
+    {name:"Vanguard S&P 500 UCITS ETF (USD) Accumulating",isin:"IE00BFMXXD54",ticker:"VUAA.DE",exchange:"Xetra (Alemanha)",currency:"EUR",issuer:"Vanguard",type:"ETF",source:"Catálogo de referência"},
     {name:"Fidelity Funds - Global Technology Fund A-ACC-USD",isin:"LU0099574567",ticker:"",exchange:"Luxemburgo",currency:"USD",issuer:"Fidelity International",type:"Fundo de investimento",source:"Catálogo de referência"}
   ];
   known.forEach(item=>{
@@ -1390,7 +1401,7 @@ function renderInvestmentSearchResults() {
         <strong>${esc(item.name)}</strong>
         <small>${esc([item.ticker, item.isin, item.exchange].filter(Boolean).join(" · "))}</small>
         <small>${esc([item.type || "Investimento", item.issuer || ""].filter(Boolean).join(" · "))}${item.dataDate ? " · Dados de " + esc(item.dataDate) : ""}</small>
-        <small class="investment-result-currency">Moeda de negociação: <strong>${esc(item.currency || "Moeda não indicada")}</strong>${item.exchange ? " · Bolsa: " + esc(item.exchange) : ""}</small>
+        <span class="investment-result-currency">${item.currency ? "Moeda de negociação" : "Moeda não confirmada"}: <strong>${esc(item.currency || "—")}</strong>${item.currency ? " · " + esc(({EUR:"€",USD:"$",GBP:"£",CHF:"CHF",CAD:"C$",AUD:"A$",JPY:"¥",HKD:"HK$",INR:"₹",SGD:"S$",KRW:"₩"})[item.currency] || item.currency) : ""}</span>
       </div>
       <button type="button" class="small" data-add-investment="${index}">Adicionar</button>
     </article>
