@@ -576,37 +576,27 @@ function render() {
 
   $("available").textContent = money(t.remaining);
   $("income-sum").textContent = money(t.income);
+  $("income-sum-detail").textContent = money(t.income);
   $("expense-sum").textContent = money(t.expenses);
 
-  $("income-list").innerHTML = rowsIncome.map(x => `
-    <div class="entry">
-      <div class="muted">${esc(x.holder || "Meu")}</div>
-
-      <input
-        aria-label="Descrição do rendimento"
-        data-kind="income"
-        data-id="${x.id}"
-        data-field="name"
-        value="${esc(x.name)}">
-
-      <input
-        class="amount"
-        aria-label="Valor"
-        type="number"
-        min="0"
-        step="0.01"
-        data-kind="income"
-        data-id="${x.id}"
-        data-field="amount"
-        value="${Number(x.amount)}">
-
-      <button
-        type="button"
-        data-delete="income"
-        data-id="${x.id}"
-        aria-label="Apagar">×</button>
-    </div>
-  `).join("") ||
+  $("income-list").innerHTML = rowsIncome.map(x => {
+    const date = x.created_at ? new Date(x.created_at).toLocaleDateString("pt-PT") : x.month || "";
+    return `
+      <details class="income-item">
+        <summary class="income-item-summary">
+          <span class="income-item-name">${esc(x.name || "Rendimento sem descrição")}</span>
+          <strong>${money(Number(x.amount || 0))}</strong>
+          <small>${esc(date)}</small>
+          <span class="expense-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="income-item-details">
+          <div class="income-holder">Titular: ${esc(x.holder || "Meu")}</div>
+          <label>Descrição<input aria-label="Descrição do rendimento" data-kind="income" data-id="${x.id}" data-field="name" value="${esc(x.name)}"></label>
+          <label>Valor (€)<input class="amount" aria-label="Valor" type="number" min="0" step="0.01" data-kind="income" data-id="${x.id}" data-field="amount" value="${Number(x.amount)}"></label>
+          <button type="button" class="delete-income" data-delete="income" data-id="${x.id}" aria-label="Apagar rendimento">Apagar rendimento</button>
+        </div>
+      </details>`;
+  }).join("") ||
     '<p class="muted">Ainda não adicionaste rendimentos.</p>';
 
   renderExpenseFilters();
@@ -687,6 +677,9 @@ function renderEmergencyFund(t = totals()) {
   $("emergency-months").value = String(settings.emergencyFundMonths || 6);
   $("emergency-progress").textContent = target > 0
     ? `${progress.toFixed(0)}% concluído · faltam ${money(Math.max(0, target - current))}`
+    : "Classifica as despesas essenciais para calcular a meta.";
+  $("emergency-summary-progress").textContent = target > 0
+    ? `${money(current)} guardados · ${progress.toFixed(0)}% concluído`
     : "Classifica as despesas essenciais para calcular a meta.";
   $("emergency-progress-bar").style.width = `${progress}%`;
 }
