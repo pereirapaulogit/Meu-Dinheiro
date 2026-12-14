@@ -376,6 +376,15 @@
           min="0" step="0.01" required placeholder="0,00">
       </label>
 
+      <label id="holder-wrap" class="hidden">
+        Nome da pessoa
+        <input id="entry-holder" name="titular" type="text"
+          list="income-holder-options" placeholder="Ex.: Paulo"
+          autocomplete="off">
+        <datalist id="income-holder-options"></datalist>
+        <small class="muted">Os nomes utilizados ficam guardados e aparecem como sugestões nos próximos registos.</small>
+      </label>
+
       <label id="due-wrap" class="hidden">
         Data de vencimento
         <input id="entry-due" type="date">
