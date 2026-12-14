@@ -202,12 +202,6 @@
               <label>Estado<select id="expense-filter-status"><option value="">Todas</option><option value="paid">Pagas</option><option value="unpaid">Por pagar</option></select></label>
             </div>
             <div id="expense-list" class="entry-list"></div>
-            <details class="category-editor">
-              <summary>Editar categorias de despesas</summary>
-              <p class="muted compact">Escreve uma categoria por linha. As alterações ficam guardadas na tua conta.</p>
-              <textarea id="expense-categories" rows="5" placeholder="Habitação&#10;Alimentação&#10;Transportes"></textarea>
-              <button id="save-expense-categories" type="button" class="primary slim">Guardar categorias</button>
-            </details>
             <div class="list-total"><span>Total geral de despesas</span><strong id="expense-sum">0 €</strong></div>
             <div class="category-totals-wrap"><h4>Despesas por categoria</h4><div id="expense-category-totals" class="category-totals"></div></div>
           </section>
@@ -387,6 +381,11 @@
       <label id="category-wrap" class="hidden">
         Categoria
         <select id="entry-category"></select>
+      </label>
+
+      <label id="custom-category-wrap" class="hidden">
+        Indica qual é a despesa
+        <input id="entry-custom-category" maxlength="60" placeholder="Ex.: Animais, Vestuário, Manutenção">
       </label>
 
       <label id="responsible-wrap" class="hidden">
