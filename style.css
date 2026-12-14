@@ -118,3 +118,6 @@
 .savings-goals-panel,.allocation{padding:0;overflow:hidden}
 .savings-goals-panel>.compact-card-summary,.allocation>.compact-card-summary{min-height:112px}
 .savings-goals-panel .collapsible-content,.allocation .collapsible-content{padding:18px}
+
+/* Gráfico mensal de rendimentos e despesas */
+.monthly-chart-panel{margin:0 0 16px}.chart-legend{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:16px;color:#aab8c8;font-size:12px}.chart-legend span{display:flex;align-items:center;gap:7px}.chart-legend i{display:inline-block;width:10px;height:10px;border-radius:3px}.income-legend,.income-bar{background:#b8f36b}.expense-legend,.expense-bar{background:#ef9a78}.monthly-bars{height:190px;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:7px;align-items:end;border-bottom:1px solid #34465b;padding:0 2px}.month-bars{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}.bar-pair{height:165px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px}.chart-bar{display:block;width:min(35%,15px);border-radius:4px 4px 0 0}.month-bars small{height:20px;padding-top:5px;color:#9eafc2;font-size:10px;text-transform:capitalize}.chart-note{margin:12px 0 0;color:#8192a7;font-size:11px}@media(max-width:600px){.monthly-bars{gap:3px}.bar-pair{gap:2px}.month-bars small{font-size:9px}}
