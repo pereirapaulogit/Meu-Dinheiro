@@ -260,7 +260,21 @@
             </button>
           </div>
 
+          <div class="expense-tools">
+            <label>Categoria
+              <select id="expense-filter-category"><option value="">Todas as categorias</option></select>
+            </label>
+            <label>Estado
+              <select id="expense-filter-status"><option value="">Todas</option><option value="paid">Pagas</option><option value="unpaid">Por pagar</option></select>
+            </label>
+          </div>
           <div id="expense-list" class="entry-list"></div>
+          <details class="category-editor">
+            <summary>Editar categorias de despesas</summary>
+            <p class="muted compact">Escreve uma categoria por linha. As alterações ficam guardadas na tua conta.</p>
+            <textarea id="expense-categories" rows="5" placeholder="Habitação&#10;Alimentação&#10;Transportes"></textarea>
+            <button id="save-expense-categories" type="button" class="primary slim">Guardar categorias</button>
+          </details>
 
           <div class="list-total">
             <span>Total de despesas</span>
@@ -380,6 +394,16 @@
       <label id="due-wrap" class="hidden">
         Data de vencimento
         <input id="entry-due" type="date">
+      </label>
+
+      <label id="category-wrap" class="hidden">
+        Categoria
+        <select id="entry-category"></select>
+      </label>
+
+      <label id="responsible-wrap" class="hidden">
+        Quem realizou ou pagou?
+        <input id="entry-responsible" maxlength="60" placeholder="Ex.: Eu, companheira">
       </label>
 
       <label id="essential-wrap" class="hidden">
