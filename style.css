@@ -11,3 +11,15 @@
 .investment-fund-grid span{display:block;color:#9eafc2;font-size:11px;line-height:1.4}
 .investment-fund-grid strong{display:block;font:700 15px Manrope;margin-top:7px;overflow-wrap:anywhere}
 @media(max-width:760px){.investment-fund-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Gestao detalhada de despesas */
+.expense-tools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.expense-tools label{margin:0;font-size:11px}
+.expense-tools select,.expense-entry select{width:100%;margin:0;background:#0c1522;border:1px solid #31445b;border-radius:9px;padding:9px;color:#dce8f4;font:12px "DM Sans";min-width:0}
+.expense-entry{grid-template-columns:minmax(0,1.3fr) 90px minmax(110px,1fr) minmax(95px,.8fr) minmax(115px,1fr) auto}
+.expense-entry input{min-width:0}
+.expense-entry .paid-toggle{grid-column:1/-1}
+.category-editor{margin-top:16px;border-top:1px solid #2a3a4d;padding-top:12px;color:#c5d2e0;font-size:13px}
+.category-editor summary{cursor:pointer;font-weight:700}
+.category-editor textarea{resize:vertical;font-size:13px}
+@media(max-width:760px){.expense-entry{grid-template-columns:minmax(0,1fr) 90px auto}.expense-entry select,.expense-entry input[data-field="responsible"]{grid-column:1/-
