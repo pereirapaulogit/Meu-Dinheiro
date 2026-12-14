@@ -667,6 +667,7 @@ function render() {
 
   renderSavingsGoals();
   renderMonthlyChart();
+  renderExpenseCategoryChart();
   renderEmergencyFund(t);
   renderInvestmentRecommendation();
   renderAllocation();
@@ -799,6 +800,33 @@ function renderInvestmentRecommendation() {
   $("investment-history").textContent = divisor === 1 ? "1 mês com registos" : `${divisor} meses com registos`;
 }
 
+
+function renderExpenseCategoryChart() {
+  const host = $("expense-category-chart");
+  if (!host) return;
+
+  const sums = new Map();
+  rowsExpense.forEach(expense => {
+    const category = String(expense.category || "Sem categoria").trim() || "Sem categoria";
+    sums.set(category, (sums.get(category) || 0) + Number(expense.amount || 0));
+  });
+
+  const items = [...sums.entries()]
+    .filter(([, amount]) => amount > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const total = items.reduce((sum, item) => sum + item[1], 0);
+
+  if (!items.length || total <= 0) {
+    host.innerHTML = '<p class="muted compact">Ainda não existem despesas registadas neste mês.</p>';
+    return;
+  }
+
+  host.innerHTML = '<div class="category-chart-total"><span>Total de despesas</span><strong>' + money(total) + '</strong></div>' +
+    '<div class="category-chart-list">' + items.map(([category, amount]) => {
+      const percent = amount / total * 100;
+      return '<div class="category-chart-item"><div class="category-chart-heading"><span>' + esc(category) + '</span><strong>' + money(amount) + ' <small>' + percent.toFixed(1).replace(".", ",") + '%</small></strong></div><div class="category-chart-track"><i style="width:' + percent.toFixed(2) + '%"></i></div></div>';
+    }).join("") + '</div><p class="chart-note">Valores relativos às despesas do mês selecionado.</p>';
+}
 
 function renderMonthlyChart() {
   const host = $("monthly-chart");
