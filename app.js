@@ -1309,28 +1309,87 @@ function openDialog(type) {
    Pesquisa de ETFs europeus via ETF Market.
    ============================================ */
 async function searchInvestmentMarket(query) {
-  const response = await fetch("https://etf.market/v1/search?q=" + encodeURIComponent(query), {
-    headers: { "Accept": "application/json" }
-  });
-  if (!response.ok) throw new Error("A fonte de mercado respondeu com o erro " + response.status + ".");
-  const payload = await response.json();
-  const results = Array.isArray(payload) ? payload :
-    (payload.results || payload.etfs || payload.data?.results || payload.data || []);
-  if (!Array.isArray(results)) return [];
-  return results.slice(0, 15).map(item => {
-    const facts = Array.isArray(item.facts) ? Object.fromEntries(item.facts.map(f => [f.key, f.value])) : {};
-    const listing = item.listing || {};
-    return {
-      name: item.name || facts.name || item.fund_name || item.title || "ETF sem nome",
-      isin: item.isin || facts.isin || "",
-      ticker: item.ticker || item.symbol || listing.ticker || "",
-      exchange: item.exchange || listing.exchange || "",
-      currency: item.currency || facts.currency || listing.currency || "EUR",
-      issuer: item.issuer || facts.issuer || "",
-      dataDate: item.dataDate || item.data_as_of || "",
-      sourceUrl: item.url || ""
-    };
-  }).filter(item => item.isin || item.ticker);
+  const cleanQuery = query.trim();
+  const urls = [
+    "https://etf.market/v1/search?q=" + encodeURIComponent(cleanQuery)
+  ];
+
+  // O índice S&P 500 também pode ser pesquisado pelo identificador usado pela API.
+  if (/s\\s*&?\\s*p\\s*500|s\\s*and\\s*p\\s*500/i.test(cleanQuery)) {
+    urls.push("https://etf.market/v1/search?index=sp-500");
+  }
+
+  async function readResults(url) {
+    const response = await fetch(url, { headers: { "Accept": "application/json" } });
+    if (!response.ok) throw new Error("A fonte de mercado respondeu com o erro " + response.status + ".");
+    const payload = await response.json();
+    const results = Array.isArray(payload) ? payload :
+      (payload.results || payload.etfs || payload.funds || payload.items ||
+       payload.data?.results || payload.data?.etfs || payload.data?.funds ||
+       (Array.isArray(payload.data) ? payload.data : []));
+    if (!Array.isArray(results)) return [];
+    return results.map(item => {
+      const factsArray = Array.isArray(item.facts) ? item.facts : [];
+      const facts = Object.fromEntries(factsArray.map(f => [f.key, f.value]));
+      const listing = item.listing || item.listings?.[0] || {};
+      return {
+        name: item.name || facts.name || item.fund_name || item.title || "ETF sem nome",
+        isin: item.isin || facts.isin || "",
+        ticker: item.ticker || item.symbol || listing.ticker || listing.symbol || "",
+        exchange: item.exchange || listing.exchange || "",
+        currency: item.currency || facts.currency || listing.currency || "EUR",
+        issuer: item.issuer || facts.issuer || "",
+        dataDate: item.dataDate || item.data_as_of || item.checked || "",
+        sourceUrl: item.url || ""
+      };
+    }).filter(item => item.isin || item.ticker);
+  }
+
+  let lastError = null;
+  for (const url of urls) {
+    try {
+      const results = await readResults(url);
+      if (results.length) return results.slice(0, 15);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  // Último recurso: descarrega o catálogo público e filtra localmente.
+  try {
+    const response = await fetch("https://etf.market/v1/etfs.json", {
+      headers: { "Accept": "application/json" }
+    });
+    if (!response.ok) throw new Error("Catálogo indisponível (" + response.status + ").");
+    const payload = await response.json();
+    const catalogue = Array.isArray(payload) ? payload :
+      (payload.etfs || payload.funds || payload.results || payload.data || []);
+    if (Array.isArray(catalogue)) {
+      const terms = cleanQuery.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\\s+/).filter(Boolean);
+      return catalogue.map(item => {
+        const factsArray = Array.isArray(item.facts) ? item.facts : [];
+        const facts = Object.fromEntries(factsArray.map(f => [f.key, f.value]));
+        return {
+          name: item.name || facts.name || item.fund_name || "ETF sem nome",
+          isin: item.isin || facts.isin || "",
+          ticker: item.ticker || item.symbol || "",
+          exchange: item.exchange || "",
+          currency: item.currency || facts.currency || "EUR",
+          issuer: item.issuer || facts.issuer || "",
+          dataDate: item.dataDate || item.checked || "",
+          sourceUrl: item.url || ""
+        };
+      }).filter(item => {
+        const haystack = (item.name + " " + item.isin + " " + item.ticker + " " + item.issuer).toLowerCase();
+        return terms.every(term => haystack.includes(term)) ||
+          (/s\\s*&?\\s*p\\s*500|s\\s*and\\s*p\\s*500/i.test(cleanQuery) && /s.?p.?500|sp-500/i.test(haystack));
+      }).slice(0, 15);
+    }
+  } catch (error) {
+    lastError = error;
+  }
+  if (lastError) throw lastError;
+  return [];
 }
 
 function renderInvestmentSearchResults() {
