@@ -615,25 +615,58 @@ function render() {
     const statusMatch = !$("expense-filter-status").value || ($("expense-filter-status").value === "paid" ? x.paid : !x.paid);
     return categoryMatch && statusMatch;
   });
-  $("expense-list").innerHTML = visibleExpenses.map(x => `
-    <div class="entry expense-entry">
-      <input aria-label="Descrição da despesa" data-kind="expense" data-id="${x.id}" data-field="name" value="${esc(x.name)}">
-      <input class="amount" aria-label="Valor" type="number" min="0" step="0.01" data-kind="expense" data-id="${x.id}" data-field="amount" value="${Number(x.amount)}">
-      <select aria-label="Categoria" data-kind="expense" data-id="${x.id}" data-field="category">${expenseCategories.map(c => `<option value="${esc(c)}" ${x.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
-      <input aria-label="Quem realizou ou pagou" placeholder="Responsável" data-kind="expense" data-id="${x.id}" data-field="responsible" value="${esc(x.responsible)}">
-      <input aria-label="Data de vencimento" type="date" data-kind="expense" data-id="${x.id}" data-field="due" value="${esc(x.due_date || "")}">
-      <select aria-label="Classificação da despesa" data-kind="expense" data-id="${x.id}" data-field="essential">
-        <option value="" ${x.essential == null ? "selected" : ""}>Por classificar</option><option value="true" ${x.essential === true ? "selected" : ""}>Essencial</option><option value="false" ${x.essential === false ? "selected" : ""}>Não essencial</option>
-      </select>
-      <button type="button" data-delete="expense" data-id="${x.id}" aria-label="Apagar">×</button>
-      <label class="paid-toggle"><input type="checkbox" data-paid="${x.id}" ${x.paid ? "checked" : ""}>${x.paid ? "Paga" : "Por pagar"}${x.due_date ? " · Vence " + new Date(x.due_date + "T12:00:00").toLocaleDateString("pt-PT") : ""}</label>
-    </div>
-  `).join("") || (rowsExpense.length ? '<p class="muted">Não existem despesas com estes filtros.</p>' : '<p class="muted">Ainda não adicionaste despesas.</p>');
+  $("expense-list").innerHTML = visibleExpenses.map(x => {
+    const date = x.due_date || (x.created_at ? String(x.created_at).slice(0, 10) : "");
+    const dateLabel = date ? new Date(date + "T12:00:00").toLocaleDateString("pt-PT") : "Sem data";
+    return `
+      <details class="expense-item">
+        <summary class="expense-item-summary">
+          <span class="expense-item-name">${esc(x.name || "Despesa sem descrição")}</span>
+          <strong>${money(Number(x.amount || 0))}</strong>
+          <small>${dateLabel}</small>
+          <span class="expense-chevron" aria-hidden="true">⌄</span>
+        </summary>
+        <div class="expense-item-details">
+          <label>Descrição<input aria-label="Descrição da despesa" data-kind="expense" data-id="${x.id}" data-field="name" value="${esc(x.name)}"></label>
+          <label>Valor (€)<input class="amount" aria-label="Valor" type="number" min="0" step="0.01" data-kind="expense" data-id="${x.id}" data-field="amount" value="${Number(x.amount)}"></label>
+          <label>Categoria<select aria-label="Categoria" data-kind="expense" data-id="${x.id}" data-field="category">${expenseCategories.map(c => `<option value="${esc(c)}" ${x.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+          <label>Responsável<input aria-label="Quem realizou ou pagou" placeholder="Responsável" data-kind="expense" data-id="${x.id}" data-field="responsible" value="${esc(x.responsible)}"></label>
+          <label>Data de vencimento<input aria-label="Data de vencimento" type="date" data-kind="expense" data-id="${x.id}" data-field="due" value="${esc(x.due_date || "")}"></label>
+          <label>Classificação<select aria-label="Classificação da despesa" data-kind="expense" data-id="${x.id}" data-field="essential"><option value="" ${x.essential == null ? "selected" : ""}>Por classificar</option><option value="true" ${x.essential === true ? "selected" : ""}>Essencial</option><option value="false" ${x.essential === false ? "selected" : ""}>Não essencial</option></select></label>
+          <label class="paid-toggle"><input type="checkbox" data-paid="${x.id}" ${x.paid ? "checked" : ""}>${x.paid ? "Paga" : "Por pagar"}</label>
+          <button type="button" class="delete-expense" data-delete="expense" data-id="${x.id}" aria-label="Apagar despesa">Apagar despesa</button>
+        </div>
+      </details>`;
+  }).join("") || (rowsExpense.length ? '<p class="muted">Não existem despesas com estes filtros.</p>' : '<p class="muted">Ainda não adicionaste despesas.</p>');
   if ($("expense-categories")) $("expense-categories").value = expenseCategories.join("\n");
+  renderExpenseCategoryTotals();
 
   renderEmergencyFund(t);
   renderInvestmentRecommendation();
   renderAllocation();
+}
+
+
+function renderExpenseCategoryTotals() {
+  const container = $("expense-category-totals");
+  if (!container) return;
+
+  const sums = new Map();
+  rowsExpense.forEach(expense => {
+    const category = String(expense.category || "Sem categoria").trim() || "Sem categoria";
+    sums.set(category, (sums.get(category) || 0) + Number(expense.amount || 0));
+  });
+
+  const categories = [...expenseCategories, ...[...sums.keys()].filter(c => !expenseCategories.includes(c))];
+  const populated = categories.filter(category => (sums.get(category) || 0) > 0);
+  container.innerHTML = populated.length
+    ? populated.map(category => `
+        <div class="category-total-row">
+          <span>${esc(category)}</span>
+          <strong>${money(sums.get(category) || 0)}</strong>
+        </div>
+      `).join("")
+    : '<p class="muted compact">Ainda não existem despesas por categoria neste mês.</p>';
 }
 
 function renderExpenseFilters() {
