@@ -1313,20 +1313,21 @@ async function searchInvestmentMarket(query) {
   const normalize = value => String(value || "").normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
-
   const normalized = normalize(cleanQuery);
   const words = normalized.split(/\s+/).filter(Boolean);
+  const found = new Map();
+  let lastError = null;
+
+  // 1) Pesquisa de ETFs/fundos na fonte já integrada.
   const aliases = [];
-  if (/^(sp ?500|s and p 500|s p 500|500)$/.test(normalized.replace(/\s+/g, " "))) {
-    aliases.push("S&P 500", "SP500", "SPY", "SPYL", "VUAA", "CSPX");
-  }
+  if (/^(sp ?500|s and p 500|s p 500|500)$/.test(normalized)) aliases.push("S&P 500", "SP500", "SPY", "SPYL", "VUAA", "CSPX");
   if (normalized === "s p" || normalized === "sp") aliases.push("S&P 500", "SP500", "SPY", "SPYL");
+  const queries = [cleanQuery, ...words.filter(w => w.length >= 2), ...aliases];
 
-  const queries = [cleanQuery];
-  // Pesquisas curtas e abreviadas: tenta também cada termo individual.
-  if (words.length > 1) words.forEach(word => { if (word.length >= 2) queries.push(word); });
-  aliases.forEach(alias => queries.push(alias));
-
+  function add(item) {
+    const key = (item.isin || item.ticker || item.name || "").toUpperCase();
+    if (key && !found.has(key)) found.set(key, item);
+  }
   function unpack(payload) {
     const rows = Array.isArray(payload) ? payload :
       (payload.results || payload.etfs || payload.funds || payload.items ||
@@ -1338,84 +1339,76 @@ async function searchInvestmentMarket(query) {
       const facts = Object.fromEntries(factsArray.map(f => [f.key, f.value]));
       const listing = item.listing || item.listings?.[0] || {};
       return {
-        name: item.name || facts.name || item.fund_name || item.title || "ETF sem nome",
+        name: item.name || facts.name || item.fund_name || item.title || "Instrumento financeiro",
         isin: item.isin || facts.isin || "",
         ticker: item.ticker || item.symbol || listing.ticker || listing.symbol || "",
         exchange: item.exchange || listing.exchange || "",
-        currency: item.currency || facts.currency || listing.currency || "EUR",
+        currency: item.currency || facts.currency || listing.currency || "",
         issuer: item.issuer || facts.issuer || "",
-        dataDate: item.dataDate || item.data_as_of || item.checked || "",
+        type: "ETF",
+        source: "ETF Market",
         sourceUrl: item.url || ""
       };
     }).filter(item => item.isin || item.ticker);
   }
 
-  const found = new Map();
-  let lastError = null;
-  for (const term of [...new Set(queries)]) {
+  for (const term of [...new Set(queries)].slice(0, 8)) {
     try {
-      const response = await fetch("https://etf.market/v1/search?q=" + encodeURIComponent(term), {
-        headers: { "Accept": "application/json" }
-      });
-      if (!response.ok) throw new Error("A fonte de mercado respondeu com o erro " + response.status + ".");
-      unpack(await response.json()).forEach(item => {
-        const key = item.isin || item.ticker || item.name;
-        if (!found.has(key)) found.set(key, item);
-      });
-      if (found.size >= 15) break;
-    } catch (error) {
-      lastError = error;
-    }
-  }
-
-  // Pesquisa específica adicional para o índice S&P 500.
-  if (aliases.length) {
-    try {
-      const response = await fetch("https://etf.market/v1/search?index=sp-500", {
-        headers: { "Accept": "application/json" }
-      });
-      if (response.ok) unpack(await response.json()).forEach(item => {
-        const key = item.isin || item.ticker || item.name;
-        if (!found.has(key)) found.set(key, item);
-      });
+      const response = await fetch("https://etf.market/v1/search?q=" + encodeURIComponent(term), {headers:{Accept:"application/json"}});
+      if (response.ok) unpack(await response.json()).forEach(add);
     } catch (error) { lastError = error; }
+    if (found.size >= 15) break;
   }
-
-  // Se a pesquisa direta não encontrar nada, procura no catálogo completo com correspondência parcial.
   if (!found.size) {
     try {
-      const response = await fetch("https://etf.market/v1/etfs.json", {
-        headers: { "Accept": "application/json" }
-      });
-      if (!response.ok) throw new Error("Catálogo indisponível (" + response.status + ").");
-      unpack(await response.json()).forEach(item => {
-        const haystack = normalize([item.name, item.isin, item.ticker, item.issuer].join(" "));
-        const tokens = words.filter(word => word.length >= 2);
-        const matches = tokens.length ? tokens.some(word => haystack.includes(word)) : false;
-        const sp500 = aliases.length && /sp ?500|s and p 500|spy|spyl|vuaa|cspx/.test(haystack);
-        if (matches || sp500) found.set(item.isin || item.ticker || item.name, item);
+      const response = await fetch("https://etf.market/v1/etfs.json", {headers:{Accept:"application/json"}});
+      if (response.ok) unpack(await response.json()).forEach(item => {
+        const haystack = normalize([item.name,item.isin,item.ticker,item.issuer].join(" "));
+        if (words.some(word => word.length >= 2 && haystack.includes(word))) add(item);
       });
     } catch (error) { lastError = error; }
   }
 
-  // Fallback verificado para o Vanguard S&P 500 UCITS ETF (VUAA).
-  // A API ETF Market nem sempre devolve este instrumento pela pesquisa por ticker.
-  if (/\\bvuaa\\b|ie00bfmxxd54|vanguard.*s.?p.?500|s.?p.?500.*vanguard/i.test(cleanQuery)) {
-    const vuaa = {
-      name: "Vanguard S&P 500 UCITS ETF (USD) Accumulating",
-      isin: "IE00BFMXXD54",
-      ticker: "VUAA",
-      exchange: "Deutsche Börse (EUR)",
-      currency: "EUR",
-      issuer: "Vanguard",
-      dataDate: "",
-      sourceUrl: "https://www.nl.vanguard/professional/product/etf/equity/9694/vanguard-sp-500-ucits-etf-usd-accumulating"
-    };
-    found.set(vuaa.isin, vuaa);
-  }
+  // 2) Pesquisa alargada: ações, ETFs, fundos, índices e cripto via Yahoo Finance.
+  try {
+    const url = "https://query1.finance.yahoo.com/v1/finance/search?q=" +
+      encodeURIComponent(cleanQuery) + "&quotesCount=20&newsCount=0&enableFuzzyQuery=true";
+    const response = await fetch(url, {headers:{Accept:"application/json"}});
+    if (!response.ok) throw new Error("Pesquisa financeira indisponível (" + response.status + ").");
+    const payload = await response.json();
+    (payload.quotes || []).forEach(q => {
+      const quoteType = String(q.quoteType || "").toUpperCase();
+      const typeMap = {
+        EQUITY:"Ação", ETF:"ETF", MUTUALFUND:"Fundo de investimento",
+        INDEX:"Índice", CRYPTOCURRENCY:"Criptomoeda", CURRENCY:"Moeda",
+        FUTURE:"Futuro", OPTION:"Opção"
+      };
+      if (!typeMap[quoteType]) return;
+      add({
+        name: q.longname || q.shortname || q.symbol,
+        isin: q.isin || "",
+        ticker: q.symbol || "",
+        exchange: q.exchDisp || q.exchange || "",
+        currency: q.currency || "",
+        issuer: q.issuer || "",
+        type: typeMap[quoteType],
+        source: "Yahoo Finance",
+        sourceUrl: "https://finance.yahoo.com/quote/" + encodeURIComponent(q.symbol || "")
+      });
+    });
+  } catch (error) { lastError = error; }
 
+  // VUAA: fallback identificado pelo ISIN oficial.
+  if (/\bvuaa\b|ie00bfmxxd54|vanguard.*s.?p.?500|s.?p.?500.*vanguard/i.test(cleanQuery)) {
+    add({
+      name:"Vanguard S&P 500 UCITS ETF (USD) Accumulating",
+      isin:"IE00BFMXXD54", ticker:"VUAA", exchange:"Deutsche Börse",
+      currency:"EUR", issuer:"Vanguard", type:"ETF", source:"Vanguard",
+      sourceUrl:"https://www.nl.vanguard/professional/product/etf/equity/9694/vanguard-sp-500-ucits-etf-usd-accumulating"
+    });
+  }
   if (!found.size && lastError) throw lastError;
-  return [...found.values()].slice(0, 15);
+  return [...found.values()].slice(0, 25);
 }
 
 function renderInvestmentSearchResults() {
@@ -1430,7 +1423,7 @@ function renderInvestmentSearchResults() {
       <div class="investment-result-main">
         <strong>${esc(item.name)}</strong>
         <small>${esc([item.ticker, item.isin, item.exchange].filter(Boolean).join(" · "))}</small>
-        <small>${esc(item.issuer || "ETF")}${item.dataDate ? " · Dados de " + esc(item.dataDate) : ""}</small>
+        <small>${esc([item.type || "Investimento", item.issuer || ""].filter(Boolean).join(" · "))}${item.dataDate ? " · Dados de " + esc(item.dataDate) : ""}</small>
       </div>
       <button type="button" class="small" data-add-investment="${index}">Adicionar</button>
     </article>
@@ -1484,14 +1477,16 @@ document.addEventListener("click", async event => {
   if (!item || !user || !householdId) return;
   button.disabled = true;
   const { data: existing, error: lookupError } = await supabaseClient.from("md_investimentos")
-    .select("id").eq("agregado_id", householdId).eq("isin", item.isin).maybeSingle();
+    .select("id").eq("agregado_id", householdId)
+    .or(item.isin ? "isin.eq." + item.isin : "ticker.eq." + item.ticker)
+    .maybeSingle();
   if (lookupError) {
     toast("Não foi possível verificar o investimento: " + lookupError.message);
     button.disabled = false;
     return;
   }
   if (existing) {
-    toast("Este ETF já está na tua carteira.");
+    toast("Este investimento já está na tua carteira.");
     button.disabled = false;
     return;
   }
@@ -1501,8 +1496,8 @@ document.addEventListener("click", async event => {
     ticker: item.ticker || null,
     bolsa: item.exchange || null,
     moeda: item.currency || "EUR",
-    tipo: "ETF",
-    fornecedor: "ETF Market",
+    tipo: item.type || "Investimento",
+    fornecedor: item.source || "Pesquisa de mercado",
     simbolo_fornecedor: item.ticker || item.isin,
     agregado_id: householdId,
     criado_por: user.id
@@ -1512,7 +1507,7 @@ document.addEventListener("click", async event => {
     button.disabled = false;
     return;
   }
-  toast("ETF adicionado à tua carteira.");
+  toast("Investimento adicionado à tua carteira.");
   await refreshInvestments();
   button.textContent = "Adicionado";
   button.disabled = true;
