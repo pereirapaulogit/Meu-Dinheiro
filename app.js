@@ -666,7 +666,7 @@ function render() {
   renderExpenseCategoryTotals();
 
   renderSavingsGoals();
-  renderSavingsGoalsChart();
+
   renderMonthlyChart();
   renderExpenseCategoryChart();
   renderEmergencyFund(t);
@@ -841,12 +841,16 @@ function renderMonthlyChart() {
     const label = d.toLocaleDateString("pt-PT", {month:"short"}).replace(".", "");
     const income = chartIncome.filter(x => x[DB.month] === key).reduce((s,x) => s + Number(x[DB.amount] || 0), 0);
     const expense = chartExpense.filter(x => x[DB.month] === key).reduce((s,x) => s + Number(x[DB.amount] || 0), 0);
-    months.push({label,income,expense});
+    months.push({label,income,expense,balance:income-expense});
   }
   if (!months.some(x => x.income || x.expense)) { host.innerHTML = '<p class="muted compact">Ainda não existem registos para apresentar o gráfico.</p>'; return; }
   const max = Math.max(1, ...months.flatMap(x => [x.income,x.expense]));
-  const bars = months.map(x => '<div class="month-bars" title="'+esc(x.label)+': rendimentos '+money(x.income)+', despesas '+money(x.expense)+'"><div class="bar-pair"><i class="chart-bar income-bar" style="height:'+ (x.income ? Math.max(3,x.income/max*100) : 0) +'%"></i><i class="chart-bar expense-bar" style="height:'+ (x.expense ? Math.max(3,x.expense/max*100) : 0) +'%"></i></div><small>'+esc(x.label)+'</small></div>').join("");
-  host.innerHTML = '<div class="chart-legend"><span><i class="income-legend"></i>Rendimentos</span><span><i class="expense-legend"></i>Despesas</span></div><div class="monthly-bars">'+bars+'</div><p class="chart-note">Últimos 12 meses até '+esc(selected)+'.</p>';
+  const bars = months.map(x => {
+    const balanceLabel = (x.balance > 0 ? "+" : x.balance < 0 ? "−" : "") + money(Math.abs(x.balance));
+    const balanceClass = x.balance > 0 ? "positive" : x.balance < 0 ? "negative" : "neutral";
+    return '<div class="month-bars" title="'+esc(x.label)+': rendimentos '+money(x.income)+', despesas '+money(x.expense)+', saldo '+balanceLabel+'"><div class="bar-pair"><i class="chart-bar income-bar" style="height:'+ (x.income ? Math.max(3,x.income/max*100) : 0) +'%"></i><i class="chart-bar expense-bar" style="height:'+ (x.expense ? Math.max(3,x.expense/max*100) : 0) +'%"></i></div><small>'+esc(x.label)+'</small><span class="monthly-balance '+balanceClass+'">'+balanceLabel+'</span></div>';
+  }).join("");
+  host.innerHTML = '<div class="chart-legend"><span><i class="income-legend"></i>Rendimentos</span><span><i class="expense-legend"></i>Despesas</span></div><div class="monthly-bars">'+bars+'</div><p class="chart-note">Saldo mensal = rendimentos − despesas. Últimos 12 meses até '+esc(selected)+'. Os valores do saldo aparecem por baixo de cada mês.</p>';
 }
 
 // ============================================
