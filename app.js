@@ -14,6 +14,8 @@ let historyIncome = [];
 let historyExpense = [];
 let knownIncomeHolders = [];
 let savingsGoals = [];
+let chartIncome = [];
+let chartExpense = [];
 let settings = {
   mode: "auto",
   percentages: [30, 25, 25, 20],
@@ -446,6 +448,8 @@ async function loadMonth() {
   const selectedDate = new Date(selectedYear, selectedMonth - 1, 1);
   const firstHistoryDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth() - 2, 1);
   const historyStart = `${firstHistoryDate.getFullYear()}-${String(firstHistoryDate.getMonth() + 1).padStart(2, "0")}`;
+  const chartFirstDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth() - 11, 1);
+  const chartStart = String(chartFirstDate.getFullYear()) + "-" + String(chartFirstDate.getMonth() + 1).padStart(2, "0");
 
   status("A sincronizar…");
 
@@ -456,7 +460,9 @@ async function loadMonth() {
       historyIncomeResult,
       historyExpenseResult,
       settingsResult,
-      holdersResult
+      holdersResult,
+      chartIncomeResult,
+      chartExpenseResult
     ] = await Promise.all([
       supabaseClient
         .from(DB.incomes)
@@ -495,7 +501,10 @@ async function loadMonth() {
       supabaseClient
         .from(DB.incomes)
         .select(DB.holder)
-        .eq("agregado_id", householdId)
+        .eq("agregado_id", householdId),
+
+      supabaseClient.from(DB.incomes).select(DB.month + "," + DB.amount).eq("agregado_id", householdId).gte(DB.month, chartStart).lte(DB.month, m),
+      supabaseClient.from(DB.expenses).select(DB.month + "," + DB.amount).eq("agregado_id", householdId).gte(DB.month, chartStart).lte(DB.month, m)
     ]);
 
     for (const result of [
@@ -504,7 +513,9 @@ async function loadMonth() {
       historyIncomeResult,
       historyExpenseResult,
       settingsResult,
-      holdersResult
+      holdersResult,
+      chartIncomeResult,
+      chartExpenseResult
     ]) {
       if (result.error) throw result.error;
     }
@@ -523,6 +534,8 @@ async function loadMonth() {
     historyIncome = (historyIncomeResult.data || []).map(normalizeIncome);
     historyExpense = (historyExpenseResult.data || []).map(normalizeExpense);
     knownIncomeHolders = [...new Set((holdersResult.data || []).map(x => String(x[DB.holder] || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt"));
+    chartIncome = chartIncomeResult.data || [];
+    chartExpense = chartExpenseResult.data || [];
 
     if (settingsResult.data) {
       settings = {
@@ -653,6 +666,7 @@ function render() {
   renderExpenseCategoryTotals();
 
   renderSavingsGoals();
+  renderMonthlyChart();
   renderEmergencyFund(t);
   renderInvestmentRecommendation();
   renderAllocation();
@@ -785,6 +799,26 @@ function renderInvestmentRecommendation() {
   $("investment-history").textContent = divisor === 1 ? "1 mês com registos" : `${divisor} meses com registos`;
 }
 
+
+function renderMonthlyChart() {
+  const host = $("monthly-chart");
+  if (!host) return;
+  const selected = $("month").value || monthNow();
+  const p = selected.split("-").map(Number);
+  const months = [];
+  for (let offset = 11; offset >= 0; offset--) {
+    const d = new Date(p[0], p[1] - 1 - offset, 1);
+    const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    const label = d.toLocaleDateString("pt-PT", {month:"short"}).replace(".", "");
+    const income = chartIncome.filter(x => x[DB.month] === key).reduce((s,x) => s + Number(x[DB.amount] || 0), 0);
+    const expense = chartExpense.filter(x => x[DB.month] === key).reduce((s,x) => s + Number(x[DB.amount] || 0), 0);
+    months.push({label,income,expense});
+  }
+  if (!months.some(x => x.income || x.expense)) { host.innerHTML = '<p class="muted compact">Ainda não existem registos para apresentar o gráfico.</p>'; return; }
+  const max = Math.max(1, ...months.flatMap(x => [x.income,x.expense]));
+  const bars = months.map(x => '<div class="month-bars" title="'+esc(x.label)+': rendimentos '+money(x.income)+', despesas '+money(x.expense)+'"><div class="bar-pair"><i class="chart-bar income-bar" style="height:'+ (x.income ? Math.max(3,x.income/max*100) : 0) +'%"></i><i class="chart-bar expense-bar" style="height:'+ (x.expense ? Math.max(3,x.expense/max*100) : 0) +'%"></i></div><small>'+esc(x.label)+'</small></div>').join("");
+  host.innerHTML = '<div class="chart-legend"><span><i class="income-legend"></i>Rendimentos</span><span><i class="expense-legend"></i>Despesas</span></div><div class="monthly-bars">'+bars+'</div><p class="chart-note">Últimos 12 meses até '+esc(selected)+'.</p>';
+}
 
 // ============================================
 // OBJETIVOS DE POUPANÇA
