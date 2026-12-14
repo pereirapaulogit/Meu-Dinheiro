@@ -12,6 +12,7 @@ let rowsIncome = [];
 let rowsExpense = [];
 let historyIncome = [];
 let historyExpense = [];
+let knownIncomeHolders = [];
 let settings = {
   mode: "auto",
   percentages: [30, 25, 25, 20],
@@ -453,7 +454,8 @@ async function loadMonth() {
       expenseResult,
       historyIncomeResult,
       historyExpenseResult,
-      settingsResult
+      settingsResult,
+      holdersResult
     ] = await Promise.all([
       supabaseClient
         .from(DB.incomes)
@@ -487,7 +489,12 @@ async function loadMonth() {
         .from(DB.settings)
         .select("*")
         .eq(DB.user, user.id)
-        .maybeSingle()
+        .maybeSingle(),
+
+      supabaseClient
+        .from(DB.incomes)
+        .select(DB.holder)
+        .eq("agregado_id", householdId)
     ]);
 
     for (const result of [
@@ -495,7 +502,8 @@ async function loadMonth() {
       expenseResult,
       historyIncomeResult,
       historyExpenseResult,
-      settingsResult
+      settingsResult,
+      holdersResult
     ]) {
       if (result.error) throw result.error;
     }
@@ -504,6 +512,7 @@ async function loadMonth() {
     rowsExpense = (expenseResult.data || []).map(normalizeExpense);
     historyIncome = (historyIncomeResult.data || []).map(normalizeIncome);
     historyExpense = (historyExpenseResult.data || []).map(normalizeExpense);
+    knownIncomeHolders = [...new Set((holdersResult.data || []).map(x => String(x[DB.holder] || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt"));
 
     if (settingsResult.data) {
       settings = {
@@ -601,6 +610,7 @@ function render() {
   }).join("") ||
     '<p class="muted">Ainda não adicionaste rendimentos.</p>';
 
+  renderIncomeHolderOptions();
   renderExpenseFilters();
   const visibleExpenses = rowsExpense.filter(x => {
     const categoryMatch = !$("expense-filter-category").value || x.category === $("expense-filter-category").value;
@@ -847,23 +857,28 @@ function ensureHolderField() {
   if ($("entry-holder")) return;
 
   const nameInput = $("entry-name");
-
   const wrap = document.createElement("label");
   wrap.id = "holder-wrap";
-
   wrap.innerHTML = `
-    Titular do rendimento
-    <select id="entry-holder" name="titular">
-      <option value="Meu">Meu</option>
-      <option value="Companheira">Companheira</option>
-      <option value="Outros">Outros</option>
-    </select>
+    Nome da pessoa
+    <input id="entry-holder" name="titular" type="text"
+      list="income-holder-options" placeholder="Ex.: Paulo"
+      autocomplete="off" required>
+    <datalist id="income-holder-options"></datalist>
+    <small class="muted">Os nomes utilizados ficam guardados e aparecem como sugestões nos próximos registos.</small>
   `;
 
-  nameInput.parentElement.insertAdjacentElement(
-    "afterend",
-    wrap
-  );
+  nameInput.parentElement.insertAdjacentElement("afterend", wrap);
+}
+
+function renderIncomeHolderOptions() {
+  const list = $("income-holder-options");
+  if (!list) return;
+  const names = [...new Set([
+    ...knownIncomeHolders,
+    ...rowsIncome.map(x => String(x.holder || "").trim())
+  ].filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt"));
+  list.innerHTML = names.map(name => `<option value="${esc(name)}"></option>`).join("");
 }
 
 // ============================================
@@ -893,8 +908,12 @@ async function addEntry(type, name, amount, due, essential, category, responsibl
   };
 
   if (type === "income") {
-    payload[DB.holder] =
-      $("entry-holder")?.value || "Meu";
+    const holder = $("entry-holder")?.value.trim();
+    if (!holder) {
+      toast("Indica o nome da pessoa a quem pertence o rendimento.");
+      return;
+    }
+    payload[DB.holder] = holder;
   } else {
     payload[DB.paid] = false;
     payload[DB.due] = due || null;
@@ -1052,7 +1071,8 @@ function openDialog(type) {
   );
 
   if (type === "income") {
-    $("entry-holder").value = "Meu";
+    $("entry-holder").value = "";
+    renderIncomeHolderOptions();
   }
 
   $("entry-dialog").showModal();
@@ -1136,6 +1156,18 @@ $("entry-form").addEventListener("submit", async e => {
 
   e.preventDefault();
 
+  if (editing === "income" && !$("entry-holder").value.trim()) {
+    toast("Indica o nome da pessoa a quem pertence o rendimento.");
+    $("entry-holder").focus();
+    return;
+  }
+
+  if (editing === "expense" && $("entry-category").value === "__outro__" && !$("entry-custom-category").value.trim()) {
+    toast("Indica o nome da nova categoria.");
+    $("entry-custom-category").focus();
+    return;
+  }
+
   await addEntry(
     editing,
     $("entry-name").value,
@@ -1147,12 +1179,6 @@ $("entry-form").addEventListener("submit", async e => {
       : $("entry-category")?.value,
     $("entry-responsible")?.value
   );
-
-  if (editing === "expense" && $("entry-category").value === "__outro__" && !$("entry-custom-category").value.trim()) {
-    toast("Indica o nome da nova categoria.");
-    $("entry-custom-category").focus();
-    return;
-  }
 
   $("entry-dialog").close();
 });
