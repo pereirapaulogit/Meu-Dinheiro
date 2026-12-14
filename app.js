@@ -629,7 +629,7 @@ function render() {
         <div class="expense-item-details">
           <label>Descrição<input aria-label="Descrição da despesa" data-kind="expense" data-id="${x.id}" data-field="name" value="${esc(x.name)}"></label>
           <label>Valor (€)<input class="amount" aria-label="Valor" type="number" min="0" step="0.01" data-kind="expense" data-id="${x.id}" data-field="amount" value="${Number(x.amount)}"></label>
-          <label>Categoria<select aria-label="Categoria" data-kind="expense" data-id="${x.id}" data-field="category">${expenseCategories.map(c => `<option value="${esc(c)}" ${x.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
+          <label>Categoria<select aria-label="Categoria" data-kind="expense" data-id="${x.id}" data-field="category">${[...new Set([...expenseCategories, ...rowsExpense.map(e => String(e.category || "").trim()).filter(Boolean)])].map(c => `<option value="${esc(c)}" ${x.category === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
           <label>Responsável<input aria-label="Quem realizou ou pagou" placeholder="Responsável" data-kind="expense" data-id="${x.id}" data-field="responsible" value="${esc(x.responsible)}"></label>
           <label>Data de vencimento<input aria-label="Data de vencimento" type="date" data-kind="expense" data-id="${x.id}" data-field="due" value="${esc(x.due_date || "")}"></label>
           <label>Classificação<select aria-label="Classificação da despesa" data-kind="expense" data-id="${x.id}" data-field="essential"><option value="" ${x.essential == null ? "selected" : ""}>Por classificar</option><option value="true" ${x.essential === true ? "selected" : ""}>Essencial</option><option value="false" ${x.essential === false ? "selected" : ""}>Não essencial</option></select></label>
@@ -638,7 +638,6 @@ function render() {
         </div>
       </details>`;
   }).join("") || (rowsExpense.length ? '<p class="muted">Não existem despesas com estes filtros.</p>' : '<p class="muted">Ainda não adicionaste despesas.</p>');
-  if ($("expense-categories")) $("expense-categories").value = expenseCategories.join("\n");
   renderExpenseCategoryTotals();
 
   renderEmergencyFund(t);
@@ -673,8 +672,9 @@ function renderExpenseFilters() {
   const el = $("expense-filter-category");
   if (!el) return;
   const selected = el.value;
-  el.innerHTML = '<option value="">Todas as categorias</option>' + expenseCategories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
-  el.value = expenseCategories.includes(selected) ? selected : "";
+  const categories = [...new Set([...expenseCategories, ...rowsExpense.map(x => String(x.category || "").trim()).filter(Boolean)])];
+  el.innerHTML = '<option value="">Todas as categorias</option>' + categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  el.value = categories.includes(selected) ? selected : "";
 }
 
 function renderEmergencyFund(t = totals()) {
@@ -1015,15 +1015,6 @@ async function saveSettings() {
   }
 }
 
-async function saveExpenseCategories() {
-  const next = [...new Set($("expense-categories").value.split(/[,\n]/).map(x => x.trim()).filter(Boolean))].slice(0, 30);
-  if (!next.length) { toast("Mantém pelo menos uma categoria."); return; }
-  expenseCategories = next;
-  await saveSettings();
-  render();
-  toast("Categorias de despesas guardadas");
-}
-
 // ============================================
 // JANELA DE NOVO REGISTO
 // ============================================
@@ -1052,7 +1043,11 @@ function openDialog(type) {
   $("essential-wrap").classList.toggle("hidden", type !== "expense");
   $("category-wrap").classList.toggle("hidden", type !== "expense");
   $("responsible-wrap").classList.toggle("hidden", type !== "expense");
-  $("entry-category").innerHTML = expenseCategories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  const categories = [...new Set([...expenseCategories, ...rowsExpense.map(x => String(x.category || "").trim()).filter(Boolean)])];
+  $("entry-category").innerHTML = categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("") + '<option value="__outro__">Outro</option>';
+  $("entry-category").value = categories[0] || "";
+  $("entry-custom-category").value = "";
+  $("custom-category-wrap").classList.add("hidden");
 
   ensureHolderField();
 
@@ -1083,9 +1078,13 @@ $("add-expense").onclick =
   () => openDialog("expense");
 
 $("month").onchange = loadMonth;
+$("entry-category").addEventListener("change", () => {
+  const isOther = $("entry-category").value === "__outro__";
+  $("custom-category-wrap").classList.toggle("hidden", !isOther);
+  if (isOther) $("entry-custom-category").focus();
+});
 $("expense-filter-category").onchange = () => render();
 $("expense-filter-status").onchange = () => render();
-$("save-expense-categories").onclick = saveExpenseCategories;
 
 $("auto-mode").onclick = () => {
   settings.mode = "auto";
@@ -1148,9 +1147,17 @@ $("entry-form").addEventListener("submit", async e => {
     $("entry-amount").value,
     $("entry-due").value,
     $("entry-essential").value,
-    $("entry-category")?.value,
+    $("entry-category")?.value === "__outro__"
+      ? $("entry-custom-category").value.trim()
+      : $("entry-category")?.value,
     $("entry-responsible")?.value
   );
+
+  if (editing === "expense" && $("entry-category").value === "__outro__" && !$("entry-custom-category").value.trim()) {
+    toast("Indica o nome da nova categoria.");
+    $("entry-custom-category").focus();
+    return;
+  }
 
   $("entry-dialog").close();
 });
