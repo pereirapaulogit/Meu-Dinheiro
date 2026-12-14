@@ -297,73 +297,57 @@
       </details>
 
       <!-- OBJETIVOS DE POUPANÇA -->
-      <section class="panel savings-goals-panel">
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">POUPAR COM UM OBJETIVO</div>
-            <h3>Objetivos de poupança</h3>
-          </div>
+      <details class="panel savings-goals-panel collapsible-panel">
+        <summary class="compact-card-summary">
+          <span class="compact-card-title">Objetivos de poupança</span>
           <strong id="goals-total-progress" class="goals-total-progress">0 €</strong>
+          <small>Total já poupado nos teus objetivos</small>
+          <span class="expand-hint">Ver objetivos <span aria-hidden="true">⌄</span></span>
+        </summary>
+        <div class="collapsible-content">
+          <p class="muted compact">Cria objetivos e acompanha o progresso. Estes valores são independentes do fundo de emergência.</p>
+          <form id="goal-form" class="goal-form">
+            <label>Nome do objetivo<input id="goal-name" maxlength="80" required placeholder="Ex.: Férias em família"></label>
+            <label>Valor a atingir (€)<input id="goal-target" type="number" min="0.01" step="0.01" required placeholder="0,00"></label>
+            <label>Já poupado (€)<input id="goal-current" type="number" min="0" step="0.01" value="0"></label>
+            <label>Data prevista<input id="goal-date" type="date"></label>
+            <button class="primary" type="submit">+ Criar objetivo</button>
+          </form>
+          <div id="savings-goals-list" class="savings-goals-list">
+            <p class="muted compact">A carregar objetivos…</p>
+          </div>
         </div>
-        <p class="muted compact">Cria objetivos e acompanha o progresso. Estes valores são independentes do fundo de emergência.</p>
-        <form id="goal-form" class="goal-form">
-          <label>Nome do objetivo<input id="goal-name" maxlength="80" required placeholder="Ex.: Férias em família"></label>
-          <label>Valor a atingir (€)<input id="goal-target" type="number" min="0.01" step="0.01" required placeholder="0,00"></label>
-          <label>Já poupado (€)<input id="goal-current" type="number" min="0" step="0.01" value="0"></label>
-          <label>Data prevista<input id="goal-date" type="date"></label>
-          <button class="primary" type="submit">+ Criar objetivo</button>
-        </form>
-        <div id="savings-goals-list" class="savings-goals-list">
-          <p class="muted compact">A carregar objetivos…</p>
-        </div>
-      </section>
+      </details>
 
       <!-- DISTRIBUIÇÃO DO DINHEIRO -->
-      <section class="panel allocation">
-
-        <div class="section-head">
-          <div>
-            <div class="eyebrow">PLANEAMENTO</div>
-            <h3>Distribuição do dinheiro restante</h3>
+      <details class="panel allocation collapsible-panel">
+        <summary class="compact-card-summary">
+          <span class="compact-card-title">Distribuição do dinheiro</span>
+          <strong>Saldo restante</strong>
+          <small>Consultar percentagens e valores para poupança e investimento</small>
+          <span class="expand-hint">Ver distribuição <span aria-hidden="true">⌄</span></span>
+        </summary>
+        <div class="collapsible-content">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">PLANEAMENTO</div>
+              <h3>Distribuição do dinheiro restante</h3>
+            </div>
+            <div class="segmented">
+              <button id="auto-mode" class="selected">Automático</button>
+              <button id="manual-mode">Manual</button>
+            </div>
           </div>
-
-          <div class="segmented">
-            <button id="auto-mode" class="selected">
-              Automático
-            </button>
-
-            <button id="manual-mode">
-              Manual
-            </button>
+          <p class="muted compact">As despesas são retiradas primeiro. A distribuição incide apenas sobre o saldo que sobra.</p>
+          <div id="allocation-list"></div>
+          <div class="allocation-foot">
+            <span>Total distribuído <strong id="allocation-total">100%</strong></span>
+            <span>Por distribuir <strong id="unallocated">0 €</strong></span>
           </div>
+          <div id="allocation-warning" class="hint"></div>
+          <button id="save-settings" class="primary slim">Guardar distribuição</button>
         </div>
-
-        <p class="muted compact">
-          As despesas são retiradas primeiro.
-          A distribuição incide apenas sobre o saldo que sobra.
-        </p>
-
-        <div id="allocation-list"></div>
-
-        <div class="allocation-foot">
-          <span>
-            Total distribuído
-            <strong id="allocation-total">100%</strong>
-          </span>
-
-          <span>
-            Por distribuir
-            <strong id="unallocated">0 €</strong>
-          </span>
-        </div>
-
-        <div id="allocation-warning" class="hint"></div>
-
-        <button id="save-settings" class="primary slim">
-          Guardar distribuição
-        </button>
-
-      </section>
+      </details>
 
       <footer>
         Os valores são privados.
