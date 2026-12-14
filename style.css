@@ -80,3 +80,9 @@
 
 /* Titular visivel diretamente na linha do rendimento */
 .income-item-summary .income-holder-inline{display:inline!important;color:#b8f36b;font-size:12px;font-weight:600;white-space:normal}
+
+
+/* Grelha dedicada: registos de rendimento e fundo de emergência lado a lado */
+.income-emergency-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;gap:16px}
+.income-emergency-grid>.emergency-panel,.income-emergency-grid>.income-panel{min-width:0;margin:0}
+@media(max-width:560px){.income-emergency-grid{grid-template-columns:1fr!important}}
