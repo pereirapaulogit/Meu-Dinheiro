@@ -1449,7 +1449,10 @@ async function refreshInvestments() {
           <div><small>Total investido</small><strong>${fmt(invested)} ${esc(item.moeda || "EUR")}</strong></div>
           <div><small>Preço médio</small><strong>${units > 0 ? fmt(average) + " " + esc(item.moeda || "EUR") : "—"}</strong></div>
         </div>
-        <button type="button" class="small portfolio-buy-toggle" data-open-buy="${esc(item.id)}">${buys.length ? "Registar outra compra" : "Registar compra"}</button>
+        <div class="portfolio-item-actions">
+          <button type="button" class="small portfolio-buy-toggle" data-open-buy="${esc(item.id)}">${buys.length ? "Registar outra compra" : "Registar compra"}</button>
+          <button type="button" class="small portfolio-remove-button" data-remove-investment="${esc(item.id)}">Eliminar</button>
+        </div>
         <form class="portfolio-buy-form hidden" data-buy-form="${esc(item.id)}">
           <label>Data da compra<input name="purchase-date" type="date" value="${new Date().toISOString().slice(0,10)}" required></label>
           <label>Montante investido (${esc(item.moeda || "EUR")})<input name="purchase-amount" type="number" min="0.01" step="0.01" placeholder="Ex.: 100" required></label>
@@ -1551,6 +1554,25 @@ $("investment-search-form").addEventListener("submit", async event => {
 });
 
 document.addEventListener("click", async event => {
+  const removeButton = event.target.closest("[data-remove-investment]");
+  if (removeButton) {
+    const investmentId = removeButton.dataset.removeInvestment;
+    if (!investmentId || !user || !householdId) return;
+    if (!window.confirm("Queres retirar este investimento da carteira? O histórico de compras será preservado.")) return;
+    removeButton.disabled = true;
+    const { error } = await supabaseClient.from("md_investimentos")
+      .update({ ativo: false })
+      .eq("id", investmentId)
+      .eq("agregado_id", householdId);
+    if (error) {
+      toast("Não foi possível eliminar o investimento: " + error.message);
+      removeButton.disabled = false;
+      return;
+    }
+    toast("Investimento retirado da carteira. O histórico foi preservado.");
+    await refreshInvestments();
+    return;
+  }
   const button = event.target.closest("[data-add-investment]");
   if (!button) return;
   const item = investmentSearchResults[Number(button.dataset.addInvestment)];
