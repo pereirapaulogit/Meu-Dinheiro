@@ -169,3 +169,8 @@
 .portfolio-history p span,.portfolio-history p small{color:#9eafc2}
 .portfolio-history p strong{text-align:right}
 @media(max-width:600px){.portfolio-holdings{grid-template-columns:1fr 1fr}.portfolio-buy-form{grid-template-columns:1fr}.portfolio-units-preview,.portfolio-buy-actions{grid-column:1}.portfolio-history p{grid-template-columns:1fr auto}.portfolio-history p small{grid-column:1/-1}}
+
+
+/* Moeda de negociação em destaque nos resultados da pesquisa */
+.investment-result-currency{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;width:fit-content;margin-top:3px;padding:5px 9px;border:1px solid #54745e;border-radius:8px;background:#1a3027;color:#d9f4df;font-size:12px;font-weight:600}
+.investment-result-currency strong{color:#c5ff83;font-size:13px}
