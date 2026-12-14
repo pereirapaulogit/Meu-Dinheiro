@@ -86,3 +86,29 @@
 .income-emergency-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start;gap:16px}
 .income-emergency-grid>.emergency-panel,.income-emergency-grid>.income-panel{min-width:0;margin:0}
 @media(max-width:560px){.income-emergency-grid{grid-template-columns:1fr!important}}
+
+
+/* Objetivos de poupanca */
+.savings-goals-panel{margin:0 0 16px}
+.goals-total-progress{font:800 20px Manrope;color:#c5ff83}
+.goal-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:end;margin-bottom:18px}
+.goal-form label{margin:8px 0}
+.goal-form button{grid-column:1/-1;max-width:230px}
+.savings-goals-list{display:grid;gap:12px}
+.savings-goal{background:#0e1928;border:1px solid #293d4d;border-radius:13px;padding:14px}
+.savings-goal.completed{border-color:#719b55}
+.goal-heading,.goal-values,.goal-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.goal-heading strong{display:block;color:#f2f6fa;font-size:14px}
+.goal-heading small{display:block;color:#9eafc2;font-size:11px;margin-top:4px}
+.goal-heading>span{color:#c5ff83;font-weight:800}
+.goal-progress-track{height:8px;background:#26364a;border-radius:10px;overflow:hidden;margin:12px 0 8px}
+.goal-progress-track i{display:block;height:100%;background:#b8f36b;border-radius:10px}
+.goal-values{font-size:11px;color:#9eafc2}
+.goal-values strong{color:#e8eef5}
+.goal-actions{justify-content:flex-start;flex-wrap:wrap;margin-top:10px}
+.goal-actions label{margin:0;flex:1 1 160px;font-size:11px}
+.goal-actions input{padding:8px}
+.goal-actions button{border:0;border-radius:8px;padding:9px 11px;font:700 11px "DM Sans";cursor:pointer}
+.goal-complete{background:#294333;color:#c5ff83}
+.goal-delete{background:#482b35;color:#ffc2c2}
+@media(max-width:600px){.goal-form{grid-template-columns:1fr}.goal-form button{max-width:none}.goal-values{align-items:flex-start;flex-direction:column}.goal-actions label{flex-basis:100%}}
