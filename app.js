@@ -595,13 +595,13 @@ function render() {
     return `
       <details class="income-item">
         <summary class="income-item-summary">
-          <span class="income-item-name">${esc(x.name || "Rendimento sem descrição")}</span>
+          <span class="income-item-name">${esc(x.name || "Rendimento sem descrição")} <span class="income-holder-inline">· ${esc(x.holder || "Sem responsável")}</span></span>
           <strong>${money(Number(x.amount || 0))}</strong>
           <small>${esc(date)}</small>
           <span class="expense-chevron" aria-hidden="true">⌄</span>
         </summary>
         <div class="income-item-details">
-          <div class="income-holder">Titular: ${esc(x.holder || "Meu")}</div>
+          <div class="income-holder">Responsável: ${esc(x.holder || "Sem responsável")}</div>
           <label>Descrição<input aria-label="Descrição do rendimento" data-kind="income" data-id="${x.id}" data-field="name" value="${esc(x.name)}"></label>
           <label>Valor (€)<input class="amount" aria-label="Valor" type="number" min="0" step="0.01" data-kind="income" data-id="${x.id}" data-field="amount" value="${Number(x.amount)}"></label>
           <button type="button" class="delete-income" data-delete="income" data-id="${x.id}" aria-label="Apagar rendimento">Apagar rendimento</button>
@@ -1091,6 +1091,10 @@ $("add-income").onclick =
 
 $("add-expense").onclick =
   () => openDialog("expense");
+
+$("close-entry-dialog").onclick = () => {
+  $("entry-dialog").close();
+};
 
 $("month").onchange = loadMonth;
 $("entry-category").addEventListener("change", () => {
