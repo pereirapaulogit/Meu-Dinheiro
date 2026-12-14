@@ -666,6 +666,7 @@ function render() {
   renderExpenseCategoryTotals();
 
   renderSavingsGoals();
+  renderSavingsGoalsChart();
   renderMonthlyChart();
   renderExpenseCategoryChart();
   renderEmergencyFund(t);
@@ -851,6 +852,33 @@ function renderMonthlyChart() {
 // ============================================
 // OBJETIVOS DE POUPANÇA
 // ============================================
+
+function renderSavingsGoalsChart() {
+  const host = $("savings-goals-chart");
+  if (!host) return;
+
+  const items = savingsGoals
+    .map(goal => ({
+      name: String(goal.nome || "Objetivo sem nome"),
+      current: Math.max(0, Number(goal.valor_atual || 0)),
+      target: Math.max(0, Number(goal.valor_objetivo || 0))
+    }))
+    .filter(goal => goal.current > 0)
+    .sort((a, b) => b.current - a.current);
+
+  const total = items.reduce((sum, goal) => sum + goal.current, 0);
+  if (!items.length || total <= 0) {
+    host.innerHTML = '<p class="muted compact">Ainda não existem valores poupados nos objetivos.</p>';
+    return;
+  }
+
+  host.innerHTML = '<div class="savings-chart-total"><span>Total nos objetivos</span><strong>' + money(total) + '</strong></div>' +
+    '<div class="savings-chart-list">' + items.map(goal => {
+      const share = goal.current / total * 100;
+      const progress = goal.target > 0 ? Math.min(100, goal.current / goal.target * 100) : 0;
+      return '<div class="savings-chart-item"><div class="savings-chart-heading"><span>' + esc(goal.name) + '</span><strong>' + money(goal.current) + ' <small>' + share.toFixed(1).replace(".", ",") + '% do total</small></strong></div><div class="savings-chart-track"><i style="width:' + share.toFixed(2) + '%"></i></div><small class="savings-chart-progress">Meta: ' + money(goal.target) + ' · ' + progress.toFixed(0) + '% concluído</small></div>';
+    }).join("") + '</div><p class="chart-note">Mostra os valores atuais dos objetivos. O histórico de evolução será acompanhado à medida que forem guardadas atualizações.</p>';
+}
 
 function renderSavingsGoals() {
   const list = $("savings-goals-list");
