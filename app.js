@@ -1402,6 +1402,7 @@ function renderInvestmentSearchResults() {
         <small>${esc([item.ticker, item.isin, item.exchange].filter(Boolean).join(" · "))}</small>
         <small>${esc([item.type || "Investimento", item.issuer || ""].filter(Boolean).join(" · "))}${item.dataDate ? " · Dados de " + esc(item.dataDate) : ""}</small>
         <span class="investment-result-currency">${item.currency ? "Moeda de negociação" : "Moeda não confirmada"}: <strong>${esc(item.currency || "—")}</strong>${item.currency ? " · " + esc(({EUR:"€",USD:"$",GBP:"£",CHF:"CHF",CAD:"C$",AUD:"A$",JPY:"¥",HKD:"HK$",INR:"₹",SGD:"S$",KRW:"₩"})[item.currency] || item.currency) : ""}</span>
+        ${!item.currency ? '<label class="investment-currency-choice">Seleciona a moeda<select data-investment-currency="'+index+'"><option value="">Escolher moeda…</option><option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option><option>CAD</option><option>AUD</option><option>JPY</option><option>HKD</option></select></label>' : ""}
       </div>
       <button type="button" class="small" data-add-investment="${index}">Adicionar</button>
     </article>
@@ -1554,12 +1555,18 @@ document.addEventListener("click", async event => {
   if (!button) return;
   const item = investmentSearchResults[Number(button.dataset.addInvestment)];
   if (!item || !user || !householdId) return;
+  const selectedCurrency=document.querySelector('[data-investment-currency="'+Number(button.dataset.addInvestment)+'"]')?.value || item.currency || "";
+  if(!selectedCurrency){
+    toast("Seleciona a moeda antes de adicionar este investimento.");
+    return;
+  }
+  item.currency=selectedCurrency;
   button.disabled = true;
   const { data: existing, error: lookupError } = await supabaseClient.from("md_investimentos")
     .select("id").eq("agregado_id", householdId)
     .eq("ticker", item.ticker || "")
     .eq("bolsa", item.exchange || "")
-    .eq("moeda", item.currency || "EUR")
+    .eq("moeda", item.currency)
     .maybeSingle();
   if (lookupError) {
     toast("Não foi possível verificar o investimento: " + lookupError.message);
@@ -1576,7 +1583,7 @@ document.addEventListener("click", async event => {
     isin: item.isin || null,
     ticker: item.ticker || null,
     bolsa: item.exchange || null,
-    moeda: item.currency || "EUR",
+    moeda: item.currency,
     tipo: item.type || "Investimento",
     fornecedor: item.source || "Pesquisa de mercado",
     simbolo_fornecedor: item.ticker || item.isin,
