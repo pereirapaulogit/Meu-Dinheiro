@@ -1318,7 +1318,7 @@ async function searchInvestmentMarket(query) {
   const found = new Map();
   const typeMap = {EQUITY:"Ação",ETF:"ETF",MUTUALFUND:"Fundo de investimento",INDEX:"Índice",CRYPTOCURRENCY:"Criptomoeda",CURRENCY:"Moeda",FUTURE:"Futuro",OPTION:"Opção"};
   const add = (item, priority=0) => {
-    const key=(item.isin||item.ticker||item.name||"").toUpperCase();
+    const key=[item.ticker||"",item.exchange||"",item.currency||"",item.isin||item.name||""].join("|").toUpperCase();
     if(!key)return;
     const old=found.get(key);
     if(!old||priority>(old._priority||0))found.set(key,{...item,_priority:priority});
@@ -1390,6 +1390,7 @@ function renderInvestmentSearchResults() {
         <strong>${esc(item.name)}</strong>
         <small>${esc([item.ticker, item.isin, item.exchange].filter(Boolean).join(" · "))}</small>
         <small>${esc([item.type || "Investimento", item.issuer || ""].filter(Boolean).join(" · "))}${item.dataDate ? " · Dados de " + esc(item.dataDate) : ""}</small>
+        <small class="investment-result-currency">Moeda de negociação: <strong>${esc(item.currency || "Moeda não indicada")}</strong>${item.exchange ? " · Bolsa: " + esc(item.exchange) : ""}</small>
       </div>
       <button type="button" class="small" data-add-investment="${index}">Adicionar</button>
     </article>
@@ -1545,7 +1546,9 @@ document.addEventListener("click", async event => {
   button.disabled = true;
   const { data: existing, error: lookupError } = await supabaseClient.from("md_investimentos")
     .select("id").eq("agregado_id", householdId)
-    .or(item.isin ? "isin.eq." + item.isin : "ticker.eq." + item.ticker)
+    .eq("ticker", item.ticker || "")
+    .eq("bolsa", item.exchange || "")
+    .eq("moeda", item.currency || "EUR")
     .maybeSingle();
   if (lookupError) {
     toast("Não foi possível verificar o investimento: " + lookupError.message);
@@ -1553,7 +1556,7 @@ document.addEventListener("click", async event => {
     return;
   }
   if (existing) {
-    toast("Este investimento já está na tua carteira.");
+    toast("Esta cotação, nesta bolsa e moeda, já está na tua carteira.");
     button.disabled = false;
     return;
   }
