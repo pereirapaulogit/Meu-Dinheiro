@@ -595,7 +595,7 @@ function render() {
     return `
       <details class="income-item">
         <summary class="income-item-summary">
-          <span class="income-item-name">${esc(x.name || "Rendimento sem descrição")} <span class="income-holder-inline">· ${esc(x.holder || "Sem responsável")}</span></span>
+          <span class="income-item-name">${esc(x.name || "Rendimento sem descrição")} — <span class="income-holder-inline">Titular: ${esc(x.holder || "Sem responsável")}</span></span>
           <strong>${money(Number(x.amount || 0))}</strong>
           <small>${esc(date)}</small>
           <span class="expense-chevron" aria-hidden="true">⌄</span>
