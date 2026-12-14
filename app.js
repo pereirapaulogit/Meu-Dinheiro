@@ -1532,6 +1532,14 @@ document.addEventListener("submit", async event => {
   await refreshInvestments();
 });
 
+$("investment-search-again").addEventListener("click", () => {
+  $("investment-search-form").classList.remove("hidden");
+  $("investment-search-status").classList.remove("hidden");
+  $("investment-search-results").classList.remove("hidden");
+  $("investment-search-again").classList.add("hidden");
+  $("investment-search-query").focus();
+});
+
 $("investment-search-form").addEventListener("submit", async event => {
   event.preventDefault();
   const query = $("investment-search-query").value.trim();
@@ -1619,6 +1627,10 @@ document.addEventListener("click", async event => {
   }
   toast("Investimento adicionado à tua carteira.");
   await refreshInvestments();
+  $("investment-search-form").classList.add("hidden");
+  $("investment-search-status").classList.add("hidden");
+  $("investment-search-results").classList.add("hidden");
+  $("investment-search-again").classList.remove("hidden");
   button.textContent = "Adicionado";
   button.disabled = true;
 });
