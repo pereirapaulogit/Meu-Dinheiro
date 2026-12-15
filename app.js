@@ -1592,6 +1592,7 @@ document.addEventListener("click", async event => {
   }
   item.currency=selectedCurrency;
   button.disabled = true;
+  // Só impedir duplicados que continuam ativos na carteira; os arquivados podem ser readicionados.
   const { data: existing, error: lookupError } = await supabaseClient.from("md_investimentos")
     .select("id").eq("agregado_id", householdId)
     .eq("ativo", true)
