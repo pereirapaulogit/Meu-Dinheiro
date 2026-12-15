@@ -1594,6 +1594,7 @@ document.addEventListener("click", async event => {
   button.disabled = true;
   const { data: existing, error: lookupError } = await supabaseClient.from("md_investimentos")
     .select("id").eq("agregado_id", householdId)
+    .eq("ativo", true)
     .eq("ticker", item.ticker || "")
     .eq("bolsa", item.exchange || "")
     .eq("moeda", item.currency)
