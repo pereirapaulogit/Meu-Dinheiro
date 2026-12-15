@@ -1491,7 +1491,8 @@ async function refreshInvestments(forceQuotes=false) {
         <form class="portfolio-buy-form hidden" data-buy-form="${esc(item.id)}">
           <label>Data da compra<input name="purchase-date" type="date" value="${new Date().toISOString().slice(0,10)}" required></label>
           <label>Montante investido (${esc(item.moeda || "EUR")})<input name="purchase-amount" type="number" min="0.01" step="0.01" placeholder="Ex.: 100" required></label>
-          <label>Preço por unidade (${esc(item.moeda || "EUR")})<input name="purchase-price" type="number" min="0.000001" step="0.000001" placeholder="Ex.: 125,50" required></label>
+          <p class="muted compact">Preço por unidade automático: <strong>${sameCurrency && quote.price ? fmt(quote.price) + " " + esc(quoteCurrency) : "Cotação indisponível"}</strong></p>
+          <input name="purchase-price" type="hidden" value="${sameCurrency && quote.price ? quote.price : ""}">
           <p class="muted compact portfolio-units-preview">Unidades a adquirir: —</p>
           <div class="portfolio-buy-actions"><button type="submit" class="primary small">Guardar compra</button><button type="button" class="small" data-cancel-buy="${esc(item.id)}">Cancelar</button></div>
         </form>
@@ -1558,7 +1559,7 @@ document.addEventListener("submit", async event => {
   const price = Number(form.querySelector('[name="purchase-price"]').value);
   const date = form.querySelector('[name="purchase-date"]').value;
   if (!amount || amount <= 0 || !price || price <= 0 || !date) {
-    toast("Confirma a data, o montante e o preço por unidade.");
+    toast(price > 0 ? "Confirma a data e o montante investido." : "Não há cotação atual disponível nesta moeda. Atualiza as cotações antes de registar a compra.");
     return;
   }
   const submitButton = form.querySelector('button[type="submit"]');
