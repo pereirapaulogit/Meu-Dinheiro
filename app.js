@@ -15,6 +15,7 @@ let historyExpense = [];
 let knownIncomeHolders = [];
 let savingsGoals = [];
 let investmentSearchResults = [];
+let investmentQuoteCache = new Map();
 let chartIncome = [];
 let chartExpense = [];
 let settings = {
@@ -1409,7 +1410,32 @@ function renderInvestmentSearchResults() {
   `).join("");
 }
 
-async function refreshInvestments() {
+// Cotações atuais via Yahoo Finance (gratuito, sem chave API).
+async function fetchInvestmentQuote(symbol, force=false) {
+  const key=String(symbol||"").trim();
+  if(!key) return {error:"Sem ticker disponível"};
+  const cached=investmentQuoteCache.get(key);
+  if(!force && cached && Date.now()-cached.fetchedAt<5*60*1000) return cached;
+  const endpoint="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(key)+"?range=1d&interval=1m";
+  let lastError="Fonte de cotações indisponível";
+  for(const url of [endpoint,"https://api.allorigins.win/raw?url="+encodeURIComponent(endpoint)]) {
+    try {
+      const response=await fetch(url,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});
+      if(!response.ok) throw new Error("Resposta "+response.status);
+      const payload=await response.json();
+      const result=payload.chart?.result?.[0];
+      const price=Number(result?.meta?.regularMarketPrice);
+      if(!result || !Number.isFinite(price) || price<=0) throw new Error("Cotação não encontrada");
+      const quote={price,currency:result.meta.currency||"",previousClose:Number(result.meta.chartPreviousClose||result.meta.previousClose||0),marketTime:result.meta.regularMarketTime||null,fetchedAt:Date.now()};
+      investmentQuoteCache.set(key,quote);
+      return quote;
+    } catch(error) { lastError=error.message||lastError; }
+  }
+  return {error:lastError};
+}
+
+const investmentNumber = value => new Intl.NumberFormat("pt-PT",{minimumFractionDigits:2,maximumFractionDigits:4}).format(value);
+async function refreshInvestments(forceQuotes=false) {
   if (!supabaseClient || !householdId) return;
   const { data, error } = await supabaseClient.from("md_investimentos")
     .select("*").eq("agregado_id", householdId).eq("ativo", true)
@@ -1437,7 +1463,12 @@ async function refreshInvestments() {
     const units = buys.reduce((sum, m) => sum + Number(m.unidades || 0), 0);
     const invested = buys.reduce((sum, m) => sum + Number(m.montante || 0), 0);
     const average = units > 0 ? invested / units : 0;
-    const fmt = value => new Intl.NumberFormat("pt-PT", {minimumFractionDigits:2,maximumFractionDigits:4}).format(value);
+    const quote = quotes[rows.indexOf(item)] || {};
+    const quoteCurrency = quote.currency || "";
+    const sameCurrency = quoteCurrency && quoteCurrency === (item.moeda || "EUR");
+    const marketValue = sameCurrency && units > 0 ? units * quote.price : null;
+    const profit = marketValue === null ? null : marketValue - invested;
+    const fmt = value => investmentNumber(value);
     return `
       <article class="portfolio-item portfolio-item-expanded">
         <div class="portfolio-item-heading">
@@ -1448,6 +1479,9 @@ async function refreshInvestments() {
           <div><small>Unidades</small><strong>${fmt(units)}</strong></div>
           <div><small>Total investido</small><strong>${fmt(invested)} ${esc(item.moeda || "EUR")}</strong></div>
           <div><small>Preço médio</small><strong>${units > 0 ? fmt(average) + " " + esc(item.moeda || "EUR") : "—"}</strong></div>
+          <div><small>Cotação atual</small><strong>${quote.price ? fmt(quote.price) + " " + esc(quoteCurrency) : "Indisponível"}</strong></div>
+          <div><small>Valor atual</small><strong>${marketValue !== null ? fmt(marketValue) + " " + esc(quoteCurrency) : "—"}</strong></div>
+          <div><small>Resultado</small><strong class="${profit===null?"":profit>=0?"investment-positive":"investment-negative"}">${profit !== null ? (profit>=0?"+":"") + fmt(profit) + " " + esc(quoteCurrency) : quote.error ? "Cotação indisponível" : "Moeda diferente"}</strong></div>
         </div>
         <div class="portfolio-item-actions">
           <button type="button" class="small portfolio-buy-toggle" data-open-buy="${esc(item.id)}">${buys.length ? "Registar outra compra" : "Registar compra"}</button>
@@ -1469,6 +1503,21 @@ async function refreshInvestments() {
     $("portfolio-summary").textContent = "Os investimentos estão guardados, mas não foi possível carregar as compras: " + movementError.message;
   }
 }
+
+$("investment-refresh-quotes").addEventListener("click", async event => {
+  const button=event.currentTarget;
+  button.disabled=true;
+  button.textContent="A atualizar…";
+  try {
+    await refreshInvestments(true);
+    toast("Cotações atualizadas.");
+  } catch(error) {
+    toast("Não foi possível atualizar as cotações: "+error.message);
+  } finally {
+    button.disabled=false;
+    button.textContent="Atualizar cotações";
+  }
+});
 
 // Registo de compras: sem comissão; as unidades são calculadas automaticamente.
 document.addEventListener("click", event => {
