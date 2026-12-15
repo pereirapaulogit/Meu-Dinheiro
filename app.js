@@ -1442,6 +1442,7 @@ async function refreshInvestments(forceQuotes=false) {
     .order("criado_em", { ascending: false });
   if (error) throw error;
   const rows = data || [];
+  const quotes = await Promise.all(rows.map(item => fetchInvestmentQuote(item.ticker || item.simbolo_fornecedor, forceQuotes)));
   let movements = [];
   let movementError = null;
   try {
